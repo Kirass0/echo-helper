@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { pickTable } from './pickTable';
 
 test.describe('Echo Evaluation', () => {
   test('enters an Echo, picks a table and sees a Target Chance', async ({ page }) => {
@@ -83,9 +84,10 @@ test.describe('Echo Evaluation', () => {
     await expect(page.getByRole('heading', { name: 'Mornye' })).toBeVisible();
     expect(await layout()).toEqual(before);
 
-    await page
-      .getByRole('combobox', { name: 'Swap Jinhsi for another Weight Table' })
-      .selectOption('Qingxiao');
+    await pickTable(
+      page.getByRole('combobox', { name: 'Swap Jinhsi for another Weight Table' }),
+      'Qingxiao',
+    );
     await expect(row(2).getByRole('combobox')).toHaveValue('Qingxiao');
     expect(await layout()).toEqual(before);
 

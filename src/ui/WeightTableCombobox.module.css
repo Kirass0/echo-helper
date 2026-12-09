@@ -1,6 +1,6 @@
 /*
- * A Weight Table picker you can type in: 16em wide on desktop, a long name cut off with "…". Its list opens below it,
- * at least as wide, and wider when a name needs it.
+ * A Weight Table picker you can type in: 16em wide on desktop, a long name cut off with "…". Its list opens below it
+ * (or above it, when there is more room there), at least as wide, and wider when a name needs it.
  */
 .box {
   position: relative;
@@ -36,15 +36,13 @@
   pointer-events: none;
 }
 
+/* Placed in the window by the component, under the box or over it, no taller than the room there (`--room`). */
 .list {
-  position: absolute;
-  top: calc(100% + 2px);
-  left: 0;
+  position: fixed;
   z-index: 20;
-  min-width: 100%;
   width: max-content;
   max-width: min(32em, calc(100vw - 24px));
-  max-height: 20em;
+  max-height: min(20em, var(--room, 20em));
   overflow-y: auto;
   padding: 4px 0;
   border: 1px solid var(--field-line);

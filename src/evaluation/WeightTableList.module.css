@@ -83,8 +83,8 @@
   box-shadow: inset 3px 0 0 var(--acc);
 }
 
-/* A row's picker is as wide as the table it shows, never past the cell. */
-.pickerFit {
+/* A row's picker keeps its 16em, shrinking only when the cell has no more room beside a Custom tag. */
+.picker {
   flex: 0 1 auto;
 }
 

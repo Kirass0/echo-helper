@@ -10,12 +10,12 @@ import type { WeightTableData } from '../catalogue/catalogue';
 import type { EchoEvaluationResult } from '../calculation/protocol';
 import { CalculationStatus, fadedWhen, type CalculationState } from '../ui/CalculationStatus';
 import { IconButton } from '../ui/IconButton';
-import { FittedSelect } from '../ui/FittedSelect';
 import { CrossIcon, SlidersIcon } from '../ui/icons';
 import { formatChance, formatEchoScore } from './format';
 import { INVALID_NUMBER_MESSAGE, parseNonNegativeNumber } from '../ui/nonNegativeNumber';
 import { Term } from '../ui/Term';
 import { usePhoneLayout } from '../ui/usePhoneLayout';
+import { WeightTableCombobox } from '../ui/WeightTableCombobox';
 import buttons from '../ui/buttons.module.css';
 import { CustomTag, TableOptions } from './TableOptions';
 import { TERM_TOOLTIPS } from './termTooltips';
@@ -78,6 +78,11 @@ export function WeightTableList({
   const options = (offered: (table: WeightTableData) => boolean) => (
     <TableOptions custom={customTables.filter(offered)} builtIn={builtInTables.filter(offered)} />
   );
+  /** A swap picker's tables, keeping only those `kept`. */
+  const offered = (kept: (table: WeightTableData) => boolean): OfferedTables => ({
+    custom: customTables.filter(kept),
+    builtIn: builtInTables.filter(kept),
+  });
 
   const phone = usePhoneLayout();
   /** The list, holding its rows or cards: they alone have sliders and × buttons. */
@@ -116,7 +121,7 @@ export function WeightTableList({
     row,
     isFocused: row.name === focused,
     isCustom: customNames.has(row.name),
-    options: options((table) => table.name === row.name || !listedNames.has(table.name)),
+    offered: offered((table) => table.name === row.name || !listedNames.has(table.name)),
     onFocus: () => onFocus(row.name),
     onSwap: (name) => onSwap(index, name),
     onRemove: () => {
@@ -242,15 +247,22 @@ const TwoLines = ({ first, second }: { first: string; second: string }) => (
   </>
 );
 
-// Clicking a row's controls never changes focus; clicking anywhere else in the row does.
+// Clicking a row's controls, its picker's list among them, never changes focus; clicking anywhere else in the row does.
 const isControl = (target: EventTarget) =>
-  target instanceof Element && target.closest('button, input, select, a, label') !== null;
+  target instanceof Element &&
+  target.closest('button, input, select, a, label, [role="listbox"]') !== null;
+
+/** The Custom and Built-in tables a row's swap picker offers. */
+interface OfferedTables {
+  readonly custom: readonly WeightTableData[];
+  readonly builtIn: readonly WeightTableData[];
+}
 
 interface RowProps {
   row: ListedRow;
   isFocused: boolean;
   isCustom: boolean;
-  options: ReactNode;
+  offered: OfferedTables;
   onFocus(): void;
   onSwap(name: string): void;
   onRemove(): void;
@@ -266,7 +278,7 @@ function useRowParts({
   row,
   isFocused,
   isCustom,
-  options,
+  offered,
   onFocus,
   onSwap,
   onRemove,
@@ -286,18 +298,18 @@ function useRowParts({
     errorId,
     error: targetInvalid || erTargetInvalid ? INVALID_NUMBER_MESSAGE : '',
     /** The table's picker, its Custom tag after it. */
-    picker: (fitClassName?: string) => (
+    picker: (className?: string) => (
       <>
-        <FittedSelect
-          shown={name}
-          fitClassName={fitClassName}
-          title={name}
-          aria-label={`Swap ${name} for another Weight Table`}
+        <WeightTableCombobox
+          custom={offered.custom}
+          builtIn={offered.builtIn}
           value={name}
-          onChange={(event) => onSwap(event.target.value)}
-        >
-          {options}
-        </FittedSelect>
+          placeholder={name}
+          label={`Swap ${name} for another Weight Table`}
+          title={name}
+          className={className}
+          onPick={onSwap}
+        />
         {isCustom && <CustomTag />}
       </>
     ),
@@ -363,7 +375,7 @@ function Row(props: RowProps) {
   return (
     <tr className={parts.isFocused ? styles.focused : undefined} {...parts.focusProps}>
       <td>
-        <div className={styles.nameCell}>{parts.picker(styles.pickerFit)}</div>
+        <div className={styles.nameCell}>{parts.picker(styles.picker)}</div>
       </td>
       <td className={styles.targetCell}>
         {parts.targetInput}

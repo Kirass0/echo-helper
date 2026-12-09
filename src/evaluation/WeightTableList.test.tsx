@@ -5,6 +5,7 @@ import type { WeightTableData } from '../catalogue/catalogue';
 import { inProcessCalculator } from '../test/inProcessCalculator';
 import { EchoEvaluationTab } from '../test/EchoEvaluationTab';
 import { atPhoneWidth } from '../test/phoneWidth';
+import { pickTable } from '../test/pickTable';
 
 // Small tables, so each calculation is instant. Crit Rate only weighs Crit Rate 6.0 per Reference Roll (7.5).
 const TABLES: readonly WeightTableData[] = [
@@ -37,6 +38,16 @@ const row = (index: number) => rows()[index] as HTMLElement;
 const echoScoreCell = (index: number) => within(row(index)).getAllByRole('cell')[3] as HTMLElement;
 const rowPicker = (name: string) =>
   screen.getByRole('combobox', { name: `Swap ${name} for another Weight Table` });
+/** The list of a row's open picker. */
+const swapList = (name: string) =>
+  within(screen.getByRole('listbox', { name: `Swap ${name} for another Weight Table` }));
+/** The options a row's open picker shows. */
+const swapOptions = (name: string) =>
+  swapList(name)
+    .getAllByRole('option')
+    .map((option) => option.textContent);
+const swapOption = (name: string, option: string) =>
+  swapList(name).getByRole('option', { name: option });
 const targetBox = (name: string) =>
   screen.getByRole('textbox', { name: `Target Score for ${name}` });
 const erTargetBox = (name: string) =>
@@ -137,12 +148,12 @@ describe('Substat Weight Tables list', () => {
     await user.type(targetBox('Crit Rate only'), '4');
     await user.type(erTargetBox('Crit Rate only'), '2');
 
-    await user.selectOptions(rowPicker('Crit Rate only'), 'Crit Damage only');
+    await pickTable(user, rowPicker('Crit Rate only'), 'Crit Damage only');
     expect(within(row(0)).getByRole('combobox')).toHaveValue('Crit Damage only');
     expect(targetBox('Crit Damage only')).toHaveValue('');
     expect(focusedRowIndex()).toBe(1);
 
-    await user.selectOptions(rowPicker('Crit Damage only'), 'Crit Rate only');
+    await pickTable(user, rowPicker('Crit Damage only'), 'Crit Rate only');
     expect(targetBox('Crit Rate only')).toHaveValue('4');
     expect(erTargetBox('Crit Rate only')).toHaveValue('2');
     expect(rows()).toHaveLength(2);
@@ -151,7 +162,7 @@ describe('Substat Weight Tables list', () => {
   it('keeps the focused row in focus when its table is swapped', async () => {
     const user = open();
     await listTables(user, 'Crit Rate only', 'Atk only');
-    await user.selectOptions(rowPicker('Atk only'), 'Crit Damage only');
+    await pickTable(user, rowPicker('Atk only'), 'Crit Damage only');
     expect(focusedRowIndex()).toBe(1);
     expect(resultsHeading()).toHaveTextContent('Crit Damage only');
   });
@@ -159,7 +170,38 @@ describe('Substat Weight Tables list', () => {
   it('offers in a row’s picker its own table and those not listed', async () => {
     const user = open();
     await listTables(user, 'Crit Rate only', 'Atk only');
-    expect(optionsOf(rowPicker('Crit Rate only'))).toEqual(['Crit Damage only', 'Crit Rate only']);
+    await user.click(rowPicker('Crit Rate only'));
+    expect(swapOptions('Crit Rate only')).toEqual(['Crit Damage only', 'Crit Rate only']);
+  });
+
+  it('filters a row’s picker as the player types, ignoring capitals', async () => {
+    const user = open();
+    await listTables(user, 'Crit Rate only', 'Atk only');
+    await user.click(rowPicker('Crit Rate only'));
+    await user.keyboard('DAMAGE');
+    expect(swapOptions('Crit Rate only')).toEqual(['Crit Damage only']);
+    await user.keyboard('{Enter}');
+    expect(rowPicker('Crit Damage only')).toHaveValue('Crit Damage only');
+  });
+
+  it('changes nothing when a row’s picker picks its own table', async () => {
+    const user = open();
+    await listTables(user, 'Crit Rate only', 'Atk only');
+    await user.type(targetBox('Crit Rate only'), '4');
+    await pickTable(user, rowPicker('Crit Rate only'), 'Crit Rate only');
+    expect(rowPicker('Crit Rate only')).toHaveValue('Crit Rate only');
+    expect(targetBox('Crit Rate only')).toHaveValue('4');
+    expect(focusedRowIndex()).toBe(1);
+  });
+
+  it('keeps the row in focus while the player clicks or types in another row’s picker', async () => {
+    const user = open();
+    await listTables(user, 'Crit Rate only', 'Atk only');
+    await user.click(rowPicker('Crit Rate only'));
+    await user.keyboard('a');
+    await user.click(swapOption('Crit Rate only', 'Crit Damage only'));
+    expect(focusedRowIndex()).toBe(1);
+    expect(resultsHeading()).toHaveTextContent('Atk only');
   });
 
   it('remembers targets per table while it is unlisted', async () => {
@@ -393,6 +435,17 @@ describe('the list on a phone', () => {
     await user.click(figure(0, 'Echo Score'));
     expect(focusedCardIndex()).toBe(0);
     expect(resultsHeading()).toHaveTextContent('Crit Rate only');
+  });
+
+  it('swaps a card’s table by typing in its picker, keeping the card in focus', async () => {
+    const user = open();
+    await listTables(user, 'Crit Rate only', 'Atk only');
+    await user.click(rowPicker('Crit Rate only'));
+    await user.keyboard('dam');
+    expect(swapOptions('Crit Rate only')).toEqual(['Crit Damage only']);
+    await user.click(swapOption('Crit Rate only', 'Crit Damage only'));
+    expect(within(card(0)).getByRole('combobox')).toHaveValue('Crit Damage only');
+    expect(focusedCardIndex()).toBe(1);
   });
 
   it('keeps the add picker below the cards, and moves focus from a card’s × to the next card’s ×', async () => {

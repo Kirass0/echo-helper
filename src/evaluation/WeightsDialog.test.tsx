@@ -93,6 +93,20 @@ const groupsOf = (picker: HTMLElement) =>
     ...[...group.querySelectorAll('option')].map((option) => option.textContent),
   ]);
 
+/** The groups a combobox picker's list shows once clicked open: each its label, then its options. */
+async function openGroupsOf(user: User, picker: HTMLElement) {
+  await user.click(picker);
+  const list = screen.getByRole('listbox', { name: picker.getAttribute('aria-label') ?? '' });
+  return within(list)
+    .getAllByRole('group')
+    .map((group) => [
+      group.getAttribute('aria-label'),
+      ...within(group)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ]);
+}
+
 async function addCritRate(user: User) {
   await user.click(button(/^Add the Substat revealed at/));
   await user.click(button('Crit Rate'));
@@ -189,7 +203,7 @@ describe('the weights dialog', () => {
       ['Custom', 'Bee', 'Zed'],
       ['Built-in', 'Crit Rate only'],
     ]);
-    expect(groupsOf(rowPicker('Atk only'))).toEqual([
+    expect(await openGroupsOf(user, rowPicker('Atk only'))).toEqual([
       ['Custom', 'Bee', 'Zed'],
       ['Built-in', 'Atk only', 'Crit Rate only'],
     ]);

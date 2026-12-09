@@ -1,28 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
 
-/**
- * How much wider a select is than its chosen option needs: Chromium sizes a select to its content, freed from any
- * width or cap, as the measure of what it needs.
- */
-const widthPastItsName = (picker: Locator) =>
-  picker.evaluate((select: HTMLSelectElement) => {
-    const width = select.getBoundingClientRect().width;
-    const before = select.style.cssText;
-    const free = {
-      position: 'static',
-      'field-sizing': 'content',
-      width: 'auto',
-      'min-width': '0',
-      'max-width': 'none',
-      flex: 'none',
-    };
-    for (const [property, value] of Object.entries(free))
-      select.style.setProperty(property, value, 'important');
-    const needed = select.getBoundingClientRect().width;
-    select.style.cssText = before;
-    return width - needed;
-  });
-
 test.describe('Custom Weight Tables', () => {
   test('duplicates a built-in, edits a weight and sees the row update', async ({
     page,
@@ -109,8 +86,11 @@ test.describe('Substat Weight Tables list', () => {
     // The main column is 1220px wide.
     expect((await page.locator('main').boundingBox())?.width).toBe(1220);
 
-    // The picker is as wide as its name needs.
-    expect(await widthPastItsName(picker)).toBeGreaterThanOrEqual(-0.5);
+    // The picker is at most 16em wide, giving its tag the room the name column lacks, and the name fits in it whole.
+    const fontSize = await picker.evaluate((input) => parseFloat(getComputedStyle(input).fontSize));
+    expect((await picker.boundingBox())?.width).toBeLessThanOrEqual(16 * fontSize + 0.5);
+    await expect(picker).toHaveValue(name);
+    expect(await picker.evaluate((input) => input.scrollWidth <= input.clientWidth)).toBe(true);
 
     // The tag sits whole inside the cell.
     const tagBox = await tag.boundingBox();
@@ -121,25 +101,103 @@ test.describe('Substat Weight Tables list', () => {
 });
 
 test.describe('Substat Weight Tables list pickers', () => {
-  test('fit their table, even where a browser cannot size a select to its content', async ({
+  test('filter a swap picker as the player types, and swap from what is left', async ({
     page,
   }, testInfo) => {
-    test.skip(testInfo.project.name === 'phone', "On a phone a card's picker fills its line.");
-    await page.setViewportSize({ width: 1280, height: 800 });
+    const phone = testInfo.project.name === 'phone';
     await page.goto('#evaluation');
-    // As Firefox and Safari, which have no `field-sizing: content`.
-    await page.addStyleTag({ content: 'select { field-sizing: fixed !important; }' });
     const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
     await add.selectOption('Mornye');
     await add.selectOption('Changli');
 
-    for (const name of ['Mornye', 'Changli']) {
-      const picker = page.getByRole('combobox', { name: `Swap ${name} for another Weight Table` });
-      const past = await widthPastItsName(picker);
-      // Never narrower than its name, and at most a little wider: not as wide as the longest table's name.
-      expect(past, name).toBeGreaterThanOrEqual(-0.5);
-      expect(past, name).toBeLessThanOrEqual(8);
+    const picker = page.getByRole('combobox', { name: 'Swap Mornye for another Weight Table' });
+    await picker.click();
+    const list = page.getByRole('listbox', { name: 'Swap Mornye for another Weight Table' });
+    // It offers its own table, but not the other one listed.
+    await expect(list.getByRole('option', { name: 'Mornye', exact: true })).toBeVisible();
+    await expect(list.getByRole('option', { name: 'Changli', exact: true })).toHaveCount(0);
+    await page.keyboard.type('subdps');
+    await expect(list.getByRole('option', { name: 'Mornye', exact: true })).toHaveCount(0);
+    const options = list.getByRole('option');
+    await expect(options.first()).toBeVisible();
+    for (const name of await options.allTextContents()) expect(name).toMatch(/\(subDPS\)/);
+    await list.getByRole('option', { name: 'Electro Rover (subDPS)' }).click();
+
+    await expect(list).toBeHidden();
+    const swapped = page.getByRole('combobox', {
+      name: 'Swap Electro Rover (subDPS) for another Weight Table',
+    });
+    await expect(swapped).toHaveValue('Electro Rover (subDPS)');
+    // Changli, added last, stays in focus.
+    const rows = phone
+      ? page.getByRole('list', { name: 'Substat Weight Tables' }).getByRole('listitem')
+      : page.getByRole('table').getByRole('row');
+    await expect(rows.last()).toHaveAttribute('aria-current', 'true');
+  });
+
+  test('are 16em wide on desktop, and fill a card’s line on a phone', async ({
+    page,
+  }, testInfo) => {
+    const phone = testInfo.project.name === 'phone';
+    await page.goto('#evaluation');
+    await page.getByRole('combobox', { name: 'Add a Weight Table' }).selectOption('Mornye');
+    const picker = page.getByRole('combobox', { name: 'Swap Mornye for another Weight Table' });
+    const box = await picker.boundingBox();
+    if (!box) throw new Error('Nothing to measure');
+    if (phone) {
+      // As wide as the card's first line, up to the room kept for the sliders and ×.
+      const line = picker.locator('xpath=../..');
+      const lineBox = await line.boundingBox();
+      const paddingRight = await line.evaluate((element) =>
+        parseFloat(getComputedStyle(element).paddingRight),
+      );
+      if (!lineBox) throw new Error('Nothing to measure');
+      expect(box.x + box.width).toBeCloseTo(lineBox.x + lineBox.width - paddingRight, 0);
+    } else {
+      const fontSize = await picker.evaluate((input) =>
+        parseFloat(getComputedStyle(input).fontSize),
+      );
+      expect(box.width).toBeCloseTo(16 * fontSize, 0);
     }
+  });
+
+  test('open a last row’s list whole, even where the table scrolls sideways', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'A phone shows cards, not the table.');
+    // A tablet width at which the table is too wide for its panel.
+    await page.setViewportSize({ width: 640, height: 900 });
+    await page.goto('#evaluation');
+    const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
+    await add.selectOption('Mornye');
+    await add.selectOption('Jinhsi');
+    const picker = page.getByRole('combobox', { name: 'Swap Jinhsi for another Weight Table' });
+    await picker.click();
+    const list = page.getByRole('listbox', { name: 'Swap Jinhsi for another Weight Table' });
+    await expect(list).toBeVisible();
+
+    // The picker stays in view, and the list, just under or over it, shows past the table's edge, not cut off by it.
+    const pickerBox = await picker.boundingBox();
+    const listBox = await list.boundingBox();
+    const tableBox = await page.getByRole('table').boundingBox();
+    if (!pickerBox || !listBox || !tableBox) throw new Error('Nothing to measure');
+    const under = listBox.y >= pickerBox.y + pickerBox.height;
+    if (under) expect(listBox.y - (pickerBox.y + pickerBox.height)).toBeLessThanOrEqual(4);
+    else expect(pickerBox.y - (listBox.y + listBox.height)).toBeLessThanOrEqual(4);
+    expect(listBox.height).toBeGreaterThan(100);
+    expect(
+      listBox.y < tableBox.y || listBox.y + listBox.height > tableBox.y + tableBox.height,
+    ).toBe(true);
+    const shown = (x: number, y: number, selector: string) =>
+      page.evaluate(
+        ({ x, y, selector }) => document.elementFromPoint(x, y)?.closest(selector) !== null,
+        { x, y, selector },
+      );
+    expect(
+      await shown(pickerBox.x + 20, pickerBox.y + pickerBox.height / 2, '[role="combobox"]'),
+    ).toBe(true);
+    for (const y of [listBox.y + 8, listBox.y + listBox.height - 8])
+      expect(await shown(listBox.x + 20, y, '[role="listbox"]')).toBe(true);
   });
 });
 

@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -33,6 +34,12 @@ export interface WeightTableComboboxProps {
 }
 
 const NO_MATCHES = 'No matching Weight Tables';
+
+/** Pixels between the box and its list, and kept free at the window's edges. */
+const LIST_GAP = 2;
+const WINDOW_MARGIN = 8;
+/** The height under the box that is room enough for the list, whatever the room over it. */
+const LIST_ROOM = 160;
 
 const alphabetical = (tables: readonly NamedTable[]) =>
   [...tables].sort((a, b) => a.name.localeCompare(b.name));
@@ -95,6 +102,37 @@ export function WeightTableCombobox({
         ? undefined
         : optionId(active);
 
+  // The list is placed in the window, under the box, or over it when there is little room under it and more over it:
+  // so a box that scrolls sideways, as a Weight Table list's table may, never cuts it off. It follows the box as the
+  // page scrolls, and stays inside the window as filtering changes its width.
+  const boxRef = useRef<HTMLSpanElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    function place() {
+      const box = boxRef.current;
+      const list = listRef.current;
+      if (!box || !list) return;
+      const at = box.getBoundingClientRect();
+      const below = window.innerHeight - at.bottom - LIST_GAP - WINDOW_MARGIN;
+      const above = at.top - LIST_GAP - WINDOW_MARGIN;
+      const under = below >= LIST_ROOM || below >= above;
+      list.style.minWidth = `${at.width}px`;
+      list.style.setProperty('--room', `${Math.max(under ? below : above, 0)}px`);
+      list.style.top = under ? `${at.bottom + LIST_GAP}px` : '';
+      list.style.bottom = under ? '' : `${window.innerHeight - at.top + LIST_GAP}px`;
+      const right = document.documentElement.clientWidth - WINDOW_MARGIN;
+      list.style.left = `${Math.max(Math.min(at.left, right - list.offsetWidth), WINDOW_MARGIN)}px`;
+    }
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+  }, [open, query]);
+
   // The highlighted option scrolls into view.
   useEffect(() => {
     if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' });
@@ -154,7 +192,7 @@ export function WeightTableCombobox({
   const keepFocus = (event: ReactMouseEvent) => event.preventDefault();
 
   return (
-    <span className={[styles.box, className].filter(Boolean).join(' ')}>
+    <span ref={boxRef} className={[styles.box, className].filter(Boolean).join(' ')}>
       <input
         type="text"
         role="combobox"
@@ -193,7 +231,14 @@ export function WeightTableCombobox({
         onKeyDown={onKeyDown}
       />
       <span className={styles.arrow} aria-hidden="true" />
-      <div id={listId} role="listbox" aria-label={label} className={styles.list} hidden={!open}>
+      <div
+        ref={listRef}
+        id={listId}
+        role="listbox"
+        aria-label={label}
+        className={styles.list}
+        hidden={!open}
+      >
         {open &&
           (groups.length === 0 ? (
             <div
