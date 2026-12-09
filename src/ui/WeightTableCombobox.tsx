@@ -1,13 +1,24 @@
 import {
   useEffect,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type Ref,
 } from 'react';
 import styles from './WeightTableCombobox.module.css';
+
+/** What a parent can do with the picker. */
+export interface WeightTableComboboxHandle {
+  /**
+   * Moves focus to it without opening its list: for focus that lands here because something else went away, which
+   * the player didn't aim at the picker. Tabbing or clicking in still opens it.
+   */
+  focus(): void;
+}
 
 /** A table as the picker needs it: only its name. */
 export interface NamedTable {
@@ -31,6 +42,7 @@ export interface WeightTableComboboxProps {
   title?: string;
   /** Styles the box it sits in, such as its width. */
   className?: string;
+  ref?: Ref<WeightTableComboboxHandle>;
 }
 
 const NO_MATCHES = 'No matching Weight Tables';
@@ -77,6 +89,7 @@ export function WeightTableCombobox({
   onPick,
   title,
   className,
+  ref,
 }: WeightTableComboboxProps) {
   const id = useId();
   const listId = `${id}-list`;
@@ -86,6 +99,16 @@ export function WeightTableCombobox({
   const [highlight, setHighlight] = useState<string | null>(null);
   // The mouseup of a click that focuses the box would undo the selection made on focus.
   const keepSelection = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+  // Set while `focus()` moves focus in, so the list stays closed.
+  const quietFocus = useRef(false);
+  useImperativeHandle(ref, () => ({
+    focus() {
+      quietFocus.current = true;
+      input.current?.focus();
+      quietFocus.current = false;
+    },
+  }));
 
   const groups = groupsMatching(custom, builtIn, query ?? '');
   const shown = names(groups);
@@ -194,6 +217,7 @@ export function WeightTableCombobox({
   return (
     <span ref={boxRef} className={[styles.box, className].filter(Boolean).join(' ')}>
       <input
+        ref={input}
         type="text"
         role="combobox"
         className={styles.input}
@@ -208,7 +232,7 @@ export function WeightTableCombobox({
         title={title}
         value={query ?? value ?? ''}
         onFocus={(event) => {
-          openList();
+          if (!quietFocus.current) openList();
           event.target.select();
         }}
         onMouseDown={(event) => {

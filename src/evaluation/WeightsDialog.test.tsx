@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { WeightTableData } from '../catalogue/catalogue';
 import { inProcessCalculator } from '../test/inProcessCalculator';
 import { EchoEvaluationTab } from '../test/EchoEvaluationTab';
+import { groupsOffered, pickTable } from '../test/pickTable';
 
 // Small tables, so each calculation is instant. Crit Rate only weighs Crit Rate 6.0 per Reference Roll (7.5).
 const TABLES: readonly WeightTableData[] = [
@@ -86,27 +87,6 @@ const weightField = (substat: string) => inDialog().getByRole('textbox', { name:
 const targetBox = (name: string) =>
   screen.getByRole('textbox', { name: `Target Score for ${name}` });
 
-/** A picker's groups and their options, in order. */
-const groupsOf = (picker: HTMLElement) =>
-  [...picker.querySelectorAll('optgroup')].map((group) => [
-    group.label,
-    ...[...group.querySelectorAll('option')].map((option) => option.textContent),
-  ]);
-
-/** The groups a combobox picker's list shows once clicked open: each its label, then its options. */
-async function openGroupsOf(user: User, picker: HTMLElement) {
-  await user.click(picker);
-  const list = screen.getByRole('listbox', { name: picker.getAttribute('aria-label') ?? '' });
-  return within(list)
-    .getAllByRole('group')
-    .map((group) => [
-      group.getAttribute('aria-label'),
-      ...within(group)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ]);
-}
-
 async function addCritRate(user: User) {
   await user.click(button(/^Add the Substat revealed at/));
   await user.click(button('Crit Rate'));
@@ -115,7 +95,7 @@ async function addCritRate(user: User) {
 
 /** Lists "Crit Rate only" and saves "Crit Rate only (copy)" with Crit Rate weighing `weight`. */
 async function duplicateCritRate(user: User, weight: string) {
-  await user.selectOptions(addPicker(), 'Crit Rate only');
+  await pickTable(user, addPicker(), 'Crit Rate only');
   await user.click(button('Weights of Crit Rate only'));
   await user.click(inDialog().getByRole('button', { name: 'Duplicate' }));
   await user.clear(weightField('Crit Rate'));
@@ -126,7 +106,7 @@ async function duplicateCritRate(user: User, weight: string) {
 describe('the weights dialog', () => {
   it('shows a Built-in table’s 13 weights read-only, with only Duplicate', async () => {
     const user = open();
-    await user.selectOptions(addPicker(), 'Crit Rate only');
+    await pickTable(user, addPicker(), 'Crit Rate only');
     await user.click(button('Weights of Crit Rate only'));
 
     expect(inDialog().getByRole('heading', { name: 'Crit Rate only' })).toBeInTheDocument();
@@ -143,7 +123,7 @@ describe('the weights dialog', () => {
 
   it('closes on Escape and gives focus back to its opener', async () => {
     const user = open();
-    await user.selectOptions(addPicker(), 'Crit Rate only');
+    await pickTable(user, addPicker(), 'Crit Rate only');
     await user.click(button('Weights of Crit Rate only'));
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -152,7 +132,7 @@ describe('the weights dialog', () => {
 
   it('opens a duplicate as a draft named "X (copy)", the name ready to edit; Cancel creates nothing', async () => {
     const user = open();
-    await user.selectOptions(addPicker(), 'Crit Rate only');
+    await pickTable(user, addPicker(), 'Crit Rate only');
     await user.click(button('Weights of Crit Rate only'));
     await user.click(inDialog().getByRole('button', { name: 'Duplicate' }));
 
@@ -163,13 +143,13 @@ describe('the weights dialog', () => {
 
     await user.click(inDialog().getByRole('button', { name: 'Cancel' }));
     expect(rows()).toHaveLength(1);
-    expect(groupsOf(addPicker())).toEqual([['Built-in', 'Atk only']]);
+    expect(await groupsOffered(user, addPicker())).toEqual([['Built-in', 'Atk only']]);
   });
 
   it('adds a saved duplicate as a new row at the end, in focus, with a Custom tag', async () => {
     const user = open();
     await addCritRate(user);
-    await user.selectOptions(addPicker(), 'Atk only');
+    await pickTable(user, addPicker(), 'Atk only');
     await duplicateCritRate(user, '12');
 
     expect(rows()).toHaveLength(3);
@@ -185,7 +165,7 @@ describe('the weights dialog', () => {
 
   it('lists the Custom group first in every picker, then Built-in, each alphabetical', async () => {
     const user = open();
-    await user.selectOptions(addPicker(), 'Atk only');
+    await pickTable(user, addPicker(), 'Atk only');
     await user.click(button('New Weight Table'));
     await user.clear(nameField());
     await user.type(nameField(), 'Zed');
@@ -199,11 +179,11 @@ describe('the weights dialog', () => {
     await user.click(button('Remove Zed'));
     await user.click(button('Remove Bee'));
 
-    expect(groupsOf(addPicker())).toEqual([
+    expect(await groupsOffered(user, addPicker())).toEqual([
       ['Custom', 'Bee', 'Zed'],
       ['Built-in', 'Crit Rate only'],
     ]);
-    expect(await openGroupsOf(user, rowPicker('Atk only'))).toEqual([
+    expect(await groupsOffered(user, rowPicker('Atk only'))).toEqual([
       ['Custom', 'Bee', 'Zed'],
       ['Built-in', 'Atk only', 'Crit Rate only'],
     ]);
@@ -260,14 +240,14 @@ describe('the dialog’s title', () => {
 describe('the weights view', () => {
   it('lists the 13 Substats in one column, heaviest first, ties in the usual order', async () => {
     const user = open([MIXED]);
-    await user.selectOptions(addPicker(), 'Mixed');
+    await pickTable(user, addPicker(), 'Mixed');
     await user.click(button('Weights of Mixed'));
     expect(viewedSubstats()).toEqual(MIXED_ORDER);
   });
 
   it('scales each bar to the heaviest weight, and mutes a zero with no bar', async () => {
     const user = open([MIXED]);
-    await user.selectOptions(addPicker(), 'Mixed');
+    await pickTable(user, addPicker(), 'Mixed');
     await user.click(button('Weights of Mixed'));
     expect(barWidth('Energy Regen')).toBe('100%');
     expect(barWidth('ATK%')).toBe('50%');
@@ -278,7 +258,7 @@ describe('the weights view', () => {
 
   it('shows no bars for a table that is all zeros', async () => {
     const user = open([ALL_ZEROS]);
-    await user.selectOptions(addPicker(), 'All zeros');
+    await pickTable(user, addPicker(), 'All zeros');
     await user.click(button('Weights of All zeros'));
     expect(dialog().querySelectorAll('[data-bar]')).toHaveLength(0);
     expect(inDialog().getAllByRole('term')).toHaveLength(13);
@@ -288,7 +268,7 @@ describe('the weights view', () => {
 describe('the editor’s order', () => {
   it('keeps the view’s order on Duplicate and Edit, also while typing, and sorts again after Save', async () => {
     const user = open([MIXED]);
-    await user.selectOptions(addPicker(), 'Mixed');
+    await pickTable(user, addPicker(), 'Mixed');
     await user.click(button('Weights of Mixed'));
     await user.click(inDialog().getByRole('button', { name: 'Duplicate' }));
     expect(editorSubstats()).toEqual(MIXED_ORDER);
@@ -357,7 +337,7 @@ describe('closing the dialog', () => {
 
   it('closes on a click outside while viewing, giving focus back to its opener', async () => {
     const user = open();
-    await user.selectOptions(addPicker(), 'Crit Rate only');
+    await pickTable(user, addPicker(), 'Crit Rate only');
     await user.click(button('Weights of Crit Rate only'));
     // A click inside leaves it open.
     await user.click(inDialog().getByRole('heading'));
@@ -394,7 +374,7 @@ describe('closing the dialog', () => {
 
   it('closes on a click outside a draft with no edits, as Escape does', async () => {
     const user = open();
-    await user.selectOptions(addPicker(), 'Crit Rate only');
+    await pickTable(user, addPicker(), 'Crit Rate only');
     await user.click(button('Weights of Crit Rate only'));
     await user.click(inDialog().getByRole('button', { name: 'Duplicate' }));
 
@@ -500,7 +480,7 @@ describe('renaming and deleting a Custom table', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(rows()).toHaveLength(1);
     expect(focusedRowIndex()).toBe(0);
-    expect(groupsOf(addPicker())).toEqual([['Built-in', 'Atk only']]);
+    expect(await groupsOffered(user, addPicker())).toEqual([['Built-in', 'Atk only']]);
 
     // A new table of the same name starts with empty targets.
     await user.click(button('Weights of Crit Rate only'));
@@ -514,7 +494,7 @@ describe('renaming and deleting a Custom table', () => {
     const user = open();
     await duplicateCritRate(user, '12');
     await user.keyboard('{Escape}');
-    await user.selectOptions(addPicker(), 'Atk only');
+    await pickTable(user, addPicker(), 'Atk only');
     await user.click(button('Weights of Crit Rate only'));
     await user.click(inDialog().getByRole('button', { name: 'Duplicate' }));
     await user.click(inDialog().getByRole('button', { name: 'Save' }));
@@ -543,6 +523,8 @@ describe('renaming and deleting a Custom table', () => {
     await user.click(inDialog().getByRole('button', { name: 'Delete' }));
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(addPicker()).toHaveFocus();
+    // Focus lands there without opening its list over the page.
+    expect(addPicker()).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('gives focus back to the "New Weight Table" button after deleting a table it made', async () => {

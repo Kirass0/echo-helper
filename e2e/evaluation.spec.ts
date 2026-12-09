@@ -16,7 +16,7 @@ test.describe('Echo Evaluation', () => {
     await page.getByRole('button', { name: '16.2%' }).click();
     await expect(page.getByText('Tune Stage 2/5 (+10)')).toBeVisible();
 
-    await page.getByRole('combobox', { name: 'Add a Weight Table' }).selectOption('Mornye');
+    await pickTable(page.getByRole('combobox', { name: 'Add a Weight Table' }), 'Mornye');
     await expect(page.getByRole('heading', { name: 'Mornye' })).toBeVisible();
     const targetChance = page.getByRole('group', { name: 'Target Chance', exact: true });
     await expect(targetChance).toContainText('Set a Target Score below');
@@ -44,9 +44,9 @@ test.describe('Echo Evaluation', () => {
     await page.getByRole('button', { name: '8.1%' }).click();
 
     const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
-    await add.selectOption('Mornye');
-    await add.selectOption('Jinhsi');
-    await add.selectOption('Cartethyia');
+    await pickTable(add, 'Mornye');
+    await pickTable(add, 'Jinhsi');
+    await pickTable(add, 'Cartethyia');
     const rows = phone
       ? page.getByRole('list', { name: 'Substat Weight Tables' }).getByRole('listitem')
       : page.getByRole('table').getByRole('row');
@@ -66,7 +66,7 @@ test.describe('Echo Evaluation', () => {
           ...tab.querySelectorAll('section[aria-label="Results"] [role="group"]'),
           ...tab.querySelectorAll('svg[role="img"][aria-label^="Echo distribution"]'),
           ...tab.querySelectorAll(
-            'table tr, table th, ul[aria-labelledby="weight-tables-heading"] > li, ul[aria-labelledby="weight-tables-heading"] [role="group"], select[aria-label="Add a Weight Table"]',
+            'table tr, table th, ul[aria-labelledby="weight-tables-heading"] > li, ul[aria-labelledby="weight-tables-heading"] [role="group"], input[aria-label="Add a Weight Table"]',
           ),
         ].map((element) => {
           // In page coordinates: clicking a row may scroll it into view.
@@ -108,9 +108,9 @@ test.describe('Echo Evaluation', () => {
     await page.getByRole('button', { name: 'Crit Rate', exact: true }).click();
     await page.getByRole('button', { name: '8.1%' }).click();
     const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
-    await add.selectOption('Mornye');
+    await pickTable(add, 'Mornye');
     await page.getByRole('textbox', { name: 'Target Score for Mornye', exact: true }).fill('20');
-    await add.selectOption('Jinhsi');
+    await pickTable(add, 'Jinhsi');
     await page.getByRole('textbox', { name: 'ER Target Score for Jinhsi', exact: true }).fill('5');
     // Reload only once the last edit is remembered.
     await expect
@@ -160,7 +160,7 @@ test.describe('Echo Evaluation', () => {
       await page.keyboard.press('Enter');
     };
     await addSubstat('Crit Rate');
-    await page.getByRole('combobox', { name: 'Add a Weight Table' }).selectOption('Mornye');
+    await pickTable(page.getByRole('combobox', { name: 'Add a Weight Table' }), 'Mornye');
     const boxes = page.getByRole('region', { name: 'Results' }).getByRole('group');
     await expect(boxes.first()).toContainText('Set a Target Score below');
 
@@ -239,5 +239,37 @@ test.describe('Echo Evaluation', () => {
       Math.min(space, numbers.spaceBelow[i] ?? Infinity, verdicts.spaceBelow[i] ?? Infinity),
     );
     expect(tightest.filter((space) => space > 1)).toEqual([]);
+  });
+
+  test('filters the add picker as the player types, and adds from what is left', async ({
+    page,
+  }) => {
+    await page.goto('#evaluation');
+    const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
+    await pickTable(add, 'Mornye');
+    await add.click();
+    const list = page.getByRole('listbox', { name: 'Add a Weight Table' });
+    // Mornye is listed, so the add picker no longer offers it.
+    await expect(list.getByRole('option', { name: 'Jinhsi', exact: true })).toBeVisible();
+    await expect(list.getByRole('option', { name: 'Mornye', exact: true })).toHaveCount(0);
+    await page.keyboard.type('subdps');
+    await expect(list.getByRole('option', { name: 'Jinhsi', exact: true })).toHaveCount(0);
+    const options = list.getByRole('option');
+    await expect(options.first()).toBeVisible();
+    for (const name of await options.allTextContents()) expect(name).toMatch(/\(subDPS\)/);
+    await list.getByRole('option', { name: 'Electro Rover (subDPS)' }).click();
+    await expect(list).toBeHidden();
+    await expect(add).toHaveValue('');
+    await expect(add).toHaveAttribute('placeholder', 'Add another Weight Table…');
+    await expect(page.getByRole('heading', { name: 'Electro Rover (subDPS)' })).toBeVisible();
+  });
+
+  test('gives the add picker 16em on desktop', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'On a phone the add picker takes the full width.');
+    await page.goto('#evaluation');
+    const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
+    const fontSize = await add.evaluate((input) => parseFloat(getComputedStyle(input).fontSize));
+    const box = await add.boundingBox();
+    expect(box?.width).toBeCloseTo(16 * fontSize, 0);
   });
 });

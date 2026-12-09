@@ -7,6 +7,7 @@ import type { Calculator } from '../calculation/newestInputWins';
 import type { WeightTableData } from '../catalogue/catalogue';
 import { EchoEvaluationTab } from '../test/EchoEvaluationTab';
 import { inProcessCalculator } from '../test/inProcessCalculator';
+import { pickTable } from '../test/pickTable';
 
 const TABLES: readonly WeightTableData[] = [
   { name: 'Crit Rate only', weights: { Critical_Rate: 6 } },
@@ -28,7 +29,7 @@ const spoken = (text: string) =>
   waitFor(() => expect(region()).toHaveTextContent(text), { timeout: 3000 });
 
 async function chooseTable(user: User, name: string) {
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Add a Weight Table' }), name);
+  await pickTable(user, screen.getByRole('combobox', { name: 'Add a Weight Table' }), name);
 }
 
 async function addSubstat(user: User, type: string, value: string) {

@@ -66,7 +66,7 @@ test.describe('Reduced motion', () => {
 
   test('nothing moves on Echo Evaluation', async ({ page }) => {
     await page.goto('#evaluation');
-    await page.getByRole('combobox', { name: 'Add a Weight Table' }).selectOption('Mornye');
+    await pickTable(page.getByRole('combobox', { name: 'Add a Weight Table' }), 'Mornye');
     await expect(page.getByRole('group', { name: 'Echo Score', exact: true })).toContainText(
       '0.00',
     );

@@ -15,9 +15,9 @@ import { formatChance, formatEchoScore } from './format';
 import { INVALID_NUMBER_MESSAGE, parseNonNegativeNumber } from '../ui/nonNegativeNumber';
 import { Term } from '../ui/Term';
 import { usePhoneLayout } from '../ui/usePhoneLayout';
-import { WeightTableCombobox } from '../ui/WeightTableCombobox';
+import { WeightTableCombobox, type WeightTableComboboxHandle } from '../ui/WeightTableCombobox';
 import buttons from '../ui/buttons.module.css';
-import { CustomTag, TableOptions } from './TableOptions';
+import { CustomTag } from './TableOptions';
 import { TERM_TOOLTIPS } from './termTooltips';
 import styles from './WeightTableList.module.css';
 
@@ -74,10 +74,6 @@ export function WeightTableList({
 }: WeightTableListProps) {
   const listedNames = new Set(rows.map((row) => row.name));
   const customNames = new Set(customTables.map((table) => table.name));
-  /** A picker's groups, keeping only the tables `offered`. */
-  const options = (offered: (table: WeightTableData) => boolean) => (
-    <TableOptions custom={customTables.filter(offered)} builtIn={builtInTables.filter(offered)} />
-  );
   /** A swap picker's tables, keeping only those `kept`. */
   const offered = (kept: (table: WeightTableData) => boolean): OfferedTables => ({
     custom: customTables.filter(kept),
@@ -89,7 +85,7 @@ export function WeightTableList({
   const listRef = useRef<HTMLElement>(null);
 
   // A row's × moves focus to the next row's ×, or to the add picker (spec §15), once the row is gone.
-  const addRef = useRef<HTMLSelectElement>(null);
+  const addRef = useRef<WeightTableComboboxHandle>(null);
   const focusAfterRemoving = useRef<number | null>(null);
   useLayoutEffect(() => {
     const index = focusAfterRemoving.current;
@@ -213,18 +209,16 @@ export function WeightTableList({
         ))}
       {/* The button sits right of the add picker; on a phone it drops below it when there is no room. */}
       <div className={styles.addRow}>
-        <select
+        <WeightTableCombobox
           ref={addRef}
+          custom={customTables.filter((table) => !listedNames.has(table.name))}
+          builtIn={builtInTables.filter((table) => !listedNames.has(table.name))}
+          value={null}
+          placeholder={rows.length ? 'Add another Weight Table…' : 'Choose a Weight Table…'}
+          label="Add a Weight Table"
           className={styles.add}
-          aria-label="Add a Weight Table"
-          value=""
-          onChange={(event) => onAdd(event.target.value)}
-        >
-          <option value="" disabled>
-            {rows.length ? 'Add another Weight Table…' : 'Choose a Weight Table…'}
-          </option>
-          {options((table) => !listedNames.has(table.name))}
-        </select>
+          onPick={onAdd}
+        />
         <button
           type="button"
           className={buttons.button}

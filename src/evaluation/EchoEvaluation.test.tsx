@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { WeightTableData } from '../catalogue/catalogue';
 import { inProcessCalculator } from '../test/inProcessCalculator';
 import { EchoEvaluationTab } from '../test/EchoEvaluationTab';
+import { groupsOffered, pickTable } from '../test/pickTable';
 
 // Small tables, so each calculation is instant. Only Crit Rate is weighted: 6.0 per Reference Roll (7.5).
 const TABLES: readonly WeightTableData[] = [
@@ -29,7 +30,7 @@ async function addSubstat(user: ReturnType<typeof userEvent.setup>, type: string
 }
 
 async function chooseTable(user: ReturnType<typeof userEvent.setup>, name: string) {
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Add a Weight Table' }), name);
+  await pickTable(user, screen.getByRole('combobox', { name: 'Add a Weight Table' }), name);
 }
 
 const box = (label: string) => screen.getByRole('group', { name: label });
@@ -204,14 +205,11 @@ describe('Results for the table in focus', () => {
     expect(screen.queryByRole('group', { name: 'Echo Score' })).not.toBeInTheDocument();
   });
 
-  it('lists the built-ins alphabetically in the add picker', () => {
-    open();
+  it('lists the built-ins alphabetically in the add picker', async () => {
+    const user = open();
     const picker = screen.getByRole('combobox', { name: 'Add a Weight Table' });
-    expect(
-      within(picker)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual(['Choose a Weight Table…', 'Atk only', 'Crit Rate only']);
+    expect(picker).toHaveAttribute('placeholder', 'Choose a Weight Table…');
+    expect(await groupsOffered(user, picker)).toEqual([['Built-in', 'Atk only', 'Crit Rate only']]);
   });
 
   it('lists a chosen table with empty targets and shows its eight boxes', async () => {

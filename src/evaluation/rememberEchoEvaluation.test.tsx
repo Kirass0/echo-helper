@@ -5,6 +5,7 @@ import type { WeightTableData } from '../catalogue/catalogue';
 import { inProcessCalculator } from '../test/inProcessCalculator';
 import { EchoEvaluationTab } from '../test/EchoEvaluationTab';
 import { ECHO_EVALUATION_KEY } from './echoEvaluationEntry';
+import { pickTable } from '../test/pickTable';
 
 const TABLES: readonly WeightTableData[] = [
   { name: 'Crit Rate only', weights: { Critical_Rate: 6 } },
@@ -45,9 +46,9 @@ describe('remembering Echo Evaluation', () => {
     await user.click(screen.getByRole('button', { name: 'Crit Rate' }));
     await user.click(screen.getByRole('button', { name: '8.1%' }));
     const add = screen.getByRole('combobox', { name: 'Add a Weight Table' });
-    await user.selectOptions(add, 'Crit Rate only');
+    await pickTable(user, add, 'Crit Rate only');
     await user.type(screen.getByRole('textbox', { name: 'Target Score for Crit Rate only' }), '20');
-    await user.selectOptions(add, 'Atk only');
+    await pickTable(user, add, 'Atk only');
     await user.type(screen.getByRole('textbox', { name: 'ER Target Score for Atk only' }), '5');
     first.unmount();
 
@@ -79,7 +80,8 @@ describe('remembering Echo Evaluation', () => {
   it('remembers the targets of a removed table, and brings them back when it is listed again', async () => {
     const first = open();
     const { user } = first;
-    await user.selectOptions(
+    await pickTable(
+      user,
       screen.getByRole('combobox', { name: 'Add a Weight Table' }),
       'Crit Rate only',
     );
@@ -89,7 +91,8 @@ describe('remembering Echo Evaluation', () => {
 
     const { user: again } = open();
     expect(firstOpenPrompt()).toBeInTheDocument();
-    await again.selectOptions(
+    await pickTable(
+      again,
       screen.getByRole('combobox', { name: 'Add a Weight Table' }),
       'Crit Rate only',
     );

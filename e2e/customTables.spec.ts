@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { pickTable } from './pickTable';
 
 test.describe('Custom Weight Tables', () => {
   test('duplicates a built-in, edits a weight and sees the row update', async ({
@@ -10,7 +11,7 @@ test.describe('Custom Weight Tables', () => {
     await page.getByRole('button', { name: 'Add the Substat revealed at +5' }).click();
     await page.getByRole('button', { name: 'Crit Rate', exact: true }).click();
     await page.getByRole('button', { name: '8.1%' }).click();
-    await page.getByRole('combobox', { name: 'Add a Weight Table' }).selectOption('Mornye');
+    await pickTable(page.getByRole('combobox', { name: 'Add a Weight Table' }), 'Mornye');
 
     await page.getByRole('button', { name: 'Weights of Mornye' }).click();
     const dialog = page.getByRole('dialog');
@@ -107,8 +108,8 @@ test.describe('Substat Weight Tables list pickers', () => {
     const phone = testInfo.project.name === 'phone';
     await page.goto('#evaluation');
     const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
-    await add.selectOption('Mornye');
-    await add.selectOption('Changli');
+    await pickTable(add, 'Mornye');
+    await pickTable(add, 'Changli');
 
     const picker = page.getByRole('combobox', { name: 'Swap Mornye for another Weight Table' });
     await picker.click();
@@ -140,7 +141,7 @@ test.describe('Substat Weight Tables list pickers', () => {
   }, testInfo) => {
     const phone = testInfo.project.name === 'phone';
     await page.goto('#evaluation');
-    await page.getByRole('combobox', { name: 'Add a Weight Table' }).selectOption('Mornye');
+    await pickTable(page.getByRole('combobox', { name: 'Add a Weight Table' }), 'Mornye');
     const picker = page.getByRole('combobox', { name: 'Swap Mornye for another Weight Table' });
     const box = await picker.boundingBox();
     if (!box) throw new Error('Nothing to measure');
@@ -169,8 +170,8 @@ test.describe('Substat Weight Tables list pickers', () => {
     await page.setViewportSize({ width: 640, height: 900 });
     await page.goto('#evaluation');
     const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
-    await add.selectOption('Mornye');
-    await add.selectOption('Jinhsi');
+    await pickTable(add, 'Mornye');
+    await pickTable(add, 'Jinhsi');
     const picker = page.getByRole('combobox', { name: 'Swap Jinhsi for another Weight Table' });
     await picker.click();
     const list = page.getByRole('listbox', { name: 'Swap Jinhsi for another Weight Table' });
@@ -248,7 +249,7 @@ test.describe('the weights dialog', () => {
       'A full-width sheet has no dimmed area at its side: see phoneEvaluation.spec.ts.',
     );
     await page.goto('#evaluation');
-    await page.getByRole('combobox', { name: 'Add a Weight Table' }).selectOption('Mornye');
+    await pickTable(page.getByRole('combobox', { name: 'Add a Weight Table' }), 'Mornye');
     await page.getByRole('button', { name: 'Weights of Mornye' }).click();
     const dialog = page.getByRole('dialog');
     await page.keyboard.press('Escape');

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { pickTable } from './pickTable';
 
 test.describe('Tooltips', () => {
   test('a term opens its tooltip below itself, within 290px and the viewport', async ({
@@ -6,7 +7,7 @@ test.describe('Tooltips', () => {
     isMobile,
   }) => {
     await page.goto('#evaluation');
-    await page.getByRole('combobox', { name: 'Add a Weight Table' }).selectOption('Mornye');
+    await pickTable(page.getByRole('combobox', { name: 'Add a Weight Table' }), 'Mornye');
     // On a phone the cards have no header row; the list's heading carries the term.
     const term = page.getByRole('button', {
       name: isMobile ? 'Substat Weight Tables' : 'Weight Table',
