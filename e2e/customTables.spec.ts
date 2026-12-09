@@ -87,9 +87,9 @@ test.describe('Substat Weight Tables list', () => {
     // The main column is 1220px wide.
     expect((await page.locator('main').boundingBox())?.width).toBe(1220);
 
-    // The picker keeps its full 14.5em with its tag beside it, and the name fits in it whole.
+    // The picker keeps its full 15em with its tag beside it, and the name fits in it whole.
     const fontSize = await picker.evaluate((input) => parseFloat(getComputedStyle(input).fontSize));
-    expect((await picker.boundingBox())?.width).toBeCloseTo(14.5 * fontSize, 0);
+    expect((await picker.boundingBox())?.width).toBeCloseTo(15 * fontSize, 0);
     await expect(picker).toHaveValue(name);
     expect(await picker.evaluate((input) => input.scrollWidth <= input.clientWidth)).toBe(true);
 
@@ -140,7 +140,7 @@ test.describe('Substat Weight Tables list pickers', () => {
     await expect(rows.last()).toHaveAttribute('aria-current', 'true');
   });
 
-  test('are 14.5em wide on desktop, and fill a card’s line on a phone', async ({
+  test('are 15em wide on desktop, and fill a card’s line on a phone', async ({
     page,
   }, testInfo) => {
     const phone = testInfo.project.name === 'phone';
@@ -162,7 +162,7 @@ test.describe('Substat Weight Tables list pickers', () => {
       const fontSize = await picker.evaluate((input) =>
         parseFloat(getComputedStyle(input).fontSize),
       );
-      expect(box.width).toBeCloseTo(14.5 * fontSize, 0);
+      expect(box.width).toBeCloseTo(15 * fontSize, 0);
     }
   });
 

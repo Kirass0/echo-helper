@@ -268,13 +268,13 @@ test.describe('Echo Evaluation', () => {
     await expect(page.getByRole('heading', { name: 'Electro Rover (subDPS)' })).toBeVisible();
   });
 
-  test('gives the add picker 14.5em on desktop', async ({ page, isMobile }) => {
+  test('gives the add picker 15em on desktop', async ({ page, isMobile }) => {
     test.skip(isMobile, 'On a phone the add picker takes the full width.');
     await page.goto('#evaluation');
     const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
     const fontSize = await add.evaluate((input) => parseFloat(getComputedStyle(input).fontSize));
     const box = await add.boundingBox();
-    expect(box?.width).toBeCloseTo(14.5 * fontSize, 0);
+    expect(box?.width).toBeCloseTo(15 * fontSize, 0);
   });
 
   test("fits the add picker's prompt text and the longest Built-in name whole beside the magnifier on desktop", async ({
