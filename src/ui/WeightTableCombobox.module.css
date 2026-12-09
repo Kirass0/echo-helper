@@ -1,0 +1,92 @@
+/*
+ * A Weight Table picker you can type in: 16em wide on desktop, a long name cut off with "…". Its list opens below it,
+ * at least as wide, and wider when a name needs it.
+ */
+.box {
+  position: relative;
+  display: inline-block;
+  width: 16em;
+  min-width: 0;
+}
+
+/* `.box` raises it over a tab's own padding for its fields. */
+.box .input {
+  width: 100%;
+  padding: 3px 26px 3px 7px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.box .input::placeholder {
+  color: var(--ink);
+  opacity: 1;
+}
+
+/* The down arrow a dropdown shows, drawn with two borders. */
+.arrow {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-75%) rotate(45deg);
+  pointer-events: none;
+}
+
+.list {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  z-index: 20;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(32em, calc(100vw - 24px));
+  max-height: 20em;
+  overflow-y: auto;
+  padding: 4px 0;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-s);
+  background: var(--panel);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 25%);
+}
+
+.list[hidden] {
+  display: none;
+}
+
+.groupLabel {
+  padding: 4px 10px 2px;
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--mute);
+}
+
+.option {
+  padding: 3px 10px 3px 18px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.option:hover {
+  background: var(--panel2);
+}
+
+.option[aria-selected='true'] {
+  background: var(--acc-soft);
+  color: var(--ink);
+}
+
+.none {
+  padding: 3px 10px;
+  color: var(--mute);
+  cursor: default;
+}
+
+@media (max-width: 600px) {
+  .box {
+    width: 100%;
+  }
+}

@@ -9,6 +9,7 @@ import { createUpgradeStrategyJobs } from '../calculation/upgradeStrategyJob';
 import type { WeightTableData } from '../catalogue/catalogue';
 import { inProcessCalculator } from '../test/inProcessCalculator';
 import { atPhoneWidth } from '../test/phoneWidth';
+import { pickTable } from '../test/pickTable';
 
 const TABLES: readonly WeightTableData[] = [
   { name: 'Crit Rate only', weights: { Critical_Rate: 6 } },
@@ -60,7 +61,7 @@ describe('a pending strategy', () => {
   it('changes nothing for about 300 ms, then shows "Calculating…" with its results', async () => {
     const { calculator, release } = holdingStrategies('A');
     const user = open(calculator);
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     expect(screen.queryByText(CALCULATING)).toBeNull();
 
     expect(await within(results()).findByText(CALCULATING)).toBeInTheDocument();
@@ -72,7 +73,7 @@ describe('a pending strategy', () => {
   it('shows "Calculating…" for each strategy on its own while comparing', async () => {
     const { calculator } = holdingStrategies('B');
     const user = open(calculator);
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     await within(results()).findByText(/%$/);
     await user.click(screen.getByRole('button', { name: 'Compare with another strategy' }));
 
@@ -88,13 +89,13 @@ const outOfMemory = () => {
 describe('a strategy that can’t be calculated', () => {
   it('says so in the results panel', async () => {
     const user = open(inProcessCalculator(() => ({ upgradeStrategy: { run: outOfMemory } })));
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     expect(await within(results()).findByText(FAILED)).toBeInTheDocument();
   });
 
   it('says so when an example’s Top x% thresholds can’t be worked out, leaving them empty', async () => {
     const user = open(inProcessCalculator(() => ({ topEchoScores: { run: outOfMemory } })));
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     await within(results()).findByText(/%$/);
     await user.selectOptions(
       screen.getByRole('combobox', { name: 'Start from an example' }),
@@ -122,7 +123,7 @@ describe('a strategy that can’t be calculated', () => {
       };
     });
     const user = open(calculator);
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     await within(results()).findByText(/%$/);
     await user.click(screen.getByRole('button', { name: 'Compare with another strategy' }));
 
@@ -138,12 +139,12 @@ describe('a pending strategy on a phone', () => {
   it('shows "Calculating…" in the sticky bar too', async () => {
     const { calculator, release } = holdingStrategies('A');
     const user = open(calculator);
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     release();
     const bar = await screen.findByRole('complementary', { name: 'Results summary' });
     expect(within(bar).queryByText(CALCULATING)).toBeNull();
 
-    await user.selectOptions(picker(), 'Atk only');
+    await pickTable(user, picker(), 'Atk only');
     expect(await within(bar).findByText(CALCULATING)).toBeInTheDocument();
     release();
     await waitFor(() => expect(within(bar).queryByText(CALCULATING)).toBeNull());

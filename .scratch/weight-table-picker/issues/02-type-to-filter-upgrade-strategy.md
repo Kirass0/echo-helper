@@ -7,22 +7,22 @@ pattern, no new dependency) that tickets 03 and 04 reuse, and puts it in Upgrade
 
 **Blocked by:** 01: "New Weight Table" button replaces the dropdown option.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Clicking or tabbing into the picker opens the list unfiltered, showing every table in its "Custom" (hidden while
+- [x] Clicking or tabbing into the picker opens the list unfiltered, showing every table in its "Custom" (hidden while
       empty) and "Built-in" groups, each alphabetical, with the current table's name highlighted so typing replaces it
-- [ ] Typing keeps only tables whose name contains the text, ignoring capitals and matching anywhere in the name; a group
+- [x] Typing keeps only tables whose name contains the text, ignoring capitals and matching anywhere in the name; a group
       with no matches hides; with no matches at all the list shows "No matching Weight Tables", which can't be picked
-- [ ] ArrowUp/ArrowDown move through the options across groups, and Enter or a click picks one
-- [ ] Escape, clicking away or tabbing away without picking closes the list and puts back the current table's name;
+- [x] ArrowUp/ArrowDown move through the options across groups, and Enter or a click picks one
+- [x] Escape, clicking away or tabbing away without picking closes the list and puts back the current table's name;
       picking the current table again changes nothing
-- [ ] With no table picked, the picker shows its "choose" text as today
-- [ ] The picker is announced as a combobox named "Substat Weight Table", with `aria-expanded`, the highlighted option
+- [x] With no table picked, the picker shows its "choose" text as today
+- [x] The picker is announced as a combobox named "Substat Weight Table", with `aria-expanded`, the highlighted option
       and the number of matches reaching screen readers
-- [ ] On desktop the picker is 16em wide; a longer name is cut off with "…" in the box but shown in full in the open list
+- [x] On desktop the picker is 16em wide; a longer name is cut off with "…" in the box but shown in full in the open list
       and on hover; the open list may be wider than the box
-- [ ] On a phone the picker keeps today's full width and uses the same combobox
-- [ ] Component tests for the combobox cover opening, filtering, empty groups, no matches, keys, clicks, putting the
+- [x] On a phone the picker keeps today's full width and uses the same combobox
+- [x] Component tests for the combobox cover opening, filtering, empty groups, no matches, keys, clicks, putting the
       value back and its ARIA attributes
-- [ ] Upgrade Strategy's unit and e2e tests (desktop and phone) pick tables by typing or clicking an option, and an e2e
+- [x] Upgrade Strategy's unit and e2e tests (desktop and phone) pick tables by typing or clicking an option, and an e2e
       test checks typing filters the list and the 16em desktop width

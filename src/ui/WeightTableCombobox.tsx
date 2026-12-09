@@ -1,0 +1,237 @@
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+} from 'react';
+import styles from './WeightTableCombobox.module.css';
+
+/** A table as the picker needs it: only its name. */
+export interface NamedTable {
+  readonly name: string;
+}
+
+export interface WeightTableComboboxProps {
+  /** The Custom tables it offers; their group hides while empty. */
+  custom: readonly NamedTable[];
+  /** The Built-in tables it offers. */
+  builtIn: readonly NamedTable[];
+  /** The current table's name, or null for none. */
+  value: string | null;
+  /** What it reads while no table is picked. */
+  placeholder: string;
+  /** Its accessible name, and its list's. */
+  label: string;
+  /** Called with a picked table's name; never with the current one. */
+  onPick: (name: string) => void;
+  /** Shown on hover, as a long name may be cut off. */
+  title?: string;
+  /** Styles the box it sits in, such as its width. */
+  className?: string;
+}
+
+const NO_MATCHES = 'No matching Weight Tables';
+
+const alphabetical = (tables: readonly NamedTable[]) =>
+  [...tables].sort((a, b) => a.name.localeCompare(b.name));
+
+/** The groups shown for this typed text: "Custom" then "Built-in", each alphabetical, a group with no match hidden. */
+function groupsMatching(
+  custom: readonly NamedTable[],
+  builtIn: readonly NamedTable[],
+  typed: string,
+) {
+  const text = typed.trim().toLowerCase();
+  const matching = (tables: readonly NamedTable[]) =>
+    alphabetical(tables).filter((table) => table.name.toLowerCase().includes(text));
+  return [
+    { label: 'Custom', tables: matching(custom) },
+    { label: 'Built-in', tables: matching(builtIn) },
+  ].filter((group) => group.tables.length > 0);
+}
+
+const names = (groups: ReturnType<typeof groupsMatching>) =>
+  groups.flatMap((group) => group.tables.map((table) => table.name));
+
+/**
+ * A Weight Table picker you can type in (the WAI-ARIA combobox pattern): focusing or clicking it opens the list of
+ * every table it offers, in a "Custom" and a "Built-in" group, each alphabetical; typing keeps only the tables whose
+ * name holds the text, ignoring capitals. The arrow keys move the highlight, Enter or a click picks; Escape or leaving
+ * it puts the current table's name back.
+ */
+export function WeightTableCombobox({
+  custom,
+  builtIn,
+  value,
+  placeholder,
+  label,
+  onPick,
+  title,
+  className,
+}: WeightTableComboboxProps) {
+  const id = useId();
+  const listId = `${id}-list`;
+  const [open, setOpen] = useState(false);
+  // The typed text, or null while the list is unfiltered and the box shows the current name.
+  const [query, setQuery] = useState<string | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
+  // The mouseup of a click that focuses the box would undo the selection made on focus.
+  const keepSelection = useRef(false);
+
+  const groups = groupsMatching(custom, builtIn, query ?? '');
+  const shown = names(groups);
+  const optionId = (name: string) => `${id}-option-${shown.indexOf(name)}`;
+  const active = open && highlight !== null && shown.includes(highlight) ? highlight : null;
+
+  const noneId = `${id}-none`;
+  // With no matches, "No matching Weight Tables" is highlighted, so screen readers say it.
+  const activeId = !open
+    ? undefined
+    : shown.length === 0
+      ? noneId
+      : active === null
+        ? undefined
+        : optionId(active);
+
+  // The highlighted option scrolls into view.
+  useEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeId]);
+
+  /** Opens the list unfiltered, the current table highlighted. */
+  function openList() {
+    setOpen(true);
+    setQuery(null);
+    const all = names(groupsMatching(custom, builtIn, ''));
+    setHighlight(value !== null && all.includes(value) ? value : (all[0] ?? null));
+  }
+
+  /** Closes the list and puts the current table's name back. */
+  function close() {
+    setOpen(false);
+    setQuery(null);
+  }
+
+  function pick(name: string) {
+    close();
+    if (name !== value) onPick(name);
+  }
+
+  function move(by: number) {
+    if (shown.length === 0) return;
+    const at = active === null ? -1 : shown.indexOf(active);
+    const next =
+      at === -1 ? (by > 0 ? 0 : shown.length - 1) : (at + by + shown.length) % shown.length;
+    setHighlight(shown[next] ?? null);
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    switch (event.key) {
+      case 'ArrowDown':
+      case 'ArrowUp':
+        event.preventDefault();
+        if (!open) openList();
+        else move(event.key === 'ArrowDown' ? 1 : -1);
+        break;
+      case 'Enter':
+        if (!open) return;
+        event.preventDefault();
+        if (active !== null) pick(active);
+        break;
+      case 'Escape':
+        if (!open) return;
+        // The list closes, not a dialog around the picker.
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+        break;
+    }
+  }
+
+  /** Keeps focus in the box while an option is clicked. */
+  const keepFocus = (event: ReactMouseEvent) => event.preventDefault();
+
+  return (
+    <span className={[styles.box, className].filter(Boolean).join(' ')}>
+      <input
+        type="text"
+        role="combobox"
+        className={styles.input}
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={activeId}
+        autoComplete="off"
+        spellCheck={false}
+        placeholder={placeholder}
+        title={title}
+        value={query ?? value ?? ''}
+        onFocus={(event) => {
+          openList();
+          event.target.select();
+        }}
+        onMouseDown={(event) => {
+          keepSelection.current = document.activeElement !== event.currentTarget;
+        }}
+        onMouseUp={(event) => {
+          if (keepSelection.current) event.preventDefault();
+          keepSelection.current = false;
+        }}
+        onClick={() => {
+          if (!open) openList();
+        }}
+        onBlur={close}
+        onChange={(event) => {
+          const typed = event.target.value;
+          setOpen(true);
+          setQuery(typed);
+          setHighlight(names(groupsMatching(custom, builtIn, typed))[0] ?? null);
+        }}
+        onKeyDown={onKeyDown}
+      />
+      <span className={styles.arrow} aria-hidden="true" />
+      <div id={listId} role="listbox" aria-label={label} className={styles.list} hidden={!open}>
+        {open &&
+          (groups.length === 0 ? (
+            <div
+              id={noneId}
+              role="option"
+              aria-disabled="true"
+              aria-selected="false"
+              className={styles.none}
+              onMouseDown={keepFocus}
+            >
+              {NO_MATCHES}
+            </div>
+          ) : (
+            groups.map((group) => (
+              <div key={group.label} role="group" aria-label={group.label}>
+                <div className={styles.groupLabel} aria-hidden="true">
+                  {group.label}
+                </div>
+                {group.tables.map(({ name }) => (
+                  <div
+                    key={name}
+                    id={optionId(name)}
+                    role="option"
+                    aria-selected={name === active}
+                    // Screen readers say "n of N": the number of matches.
+                    aria-setsize={shown.length}
+                    aria-posinset={shown.indexOf(name) + 1}
+                    className={styles.option}
+                    onMouseDown={keepFocus}
+                    onClick={() => pick(name)}
+                  >
+                    {name}
+                  </div>
+                ))}
+              </div>
+            ))
+          ))}
+      </div>
+    </span>
+  );
+}

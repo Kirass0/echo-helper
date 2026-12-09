@@ -7,6 +7,7 @@ import type { Calculator } from '../calculation/newestInputWins';
 import type { WeightTableData } from '../catalogue/catalogue';
 import { inProcessCalculator } from '../test/inProcessCalculator';
 import { atPhoneWidth } from '../test/phoneWidth';
+import { pickTable } from '../test/pickTable';
 
 const TABLES: readonly WeightTableData[] = [
   { name: 'Crit Rate only', weights: { Critical_Rate: 6 } },
@@ -40,7 +41,7 @@ const spoken = (text: string | RegExp) =>
 describe("Upgrade Strategy's live region", () => {
   it('speaks the Success Rate once the results settle', async () => {
     const user = open();
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     const rate = (await within(results()).findByText(/%$/)).textContent;
     expect(region()).toBeEmptyDOMElement();
     await spoken(`Success Rate: ${rate}`);
@@ -48,7 +49,7 @@ describe("Upgrade Strategy's live region", () => {
 
   it("speaks A's and B's Success Rates while comparing", async () => {
     const user = open();
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     const rate = (await within(results()).findByText(/%$/)).textContent;
     await user.click(screen.getByRole('button', { name: 'Compare with another strategy' }));
     // B starts empty, so every Echo passes it.
@@ -57,7 +58,7 @@ describe("Upgrade Strategy's live region", () => {
 
   it('speaks the unfinished-rule message as soon as it shows', async () => {
     const user = open();
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     await within(results()).findByText(/%$/);
     await user.click(within(stage(3)).getByRole('button', { name: '+ add a rule' }));
     expect(region()).toHaveTextContent(
@@ -75,7 +76,7 @@ describe("Upgrade Strategy's live region", () => {
         },
       })),
     );
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     await within(results()).findByText(FAILED);
     expect(region()).toHaveTextContent(FAILED);
     expect(region()).not.toHaveTextContent('Calculating…');
@@ -87,7 +88,7 @@ describe("Upgrade Strategy's live region on a phone", () => {
 
   it('is the only one: the sticky bar repeats the Success Rate unspoken', async () => {
     const user = open();
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     const bar = await screen.findByRole('complementary', { name: 'Results summary' });
     const rate = (await within(results()).findByText(/%$/)).textContent;
     await spoken(`Success Rate: ${rate}`);

@@ -4,17 +4,16 @@ import type { StrategyName } from '../calculation/protocol';
 import { BUILT_IN_TABLES, findTable, type WeightTableData } from '../catalogue/catalogue';
 import { deleteCustomTable, saveCustomTable } from '../customTables/customTableEdits';
 import type { TableEvents } from '../customTables/tableEvents';
-import { TableOptions } from '../evaluation/TableOptions';
 import { formatRate } from '../evaluation/format';
 import { WeightsDialog, type WeightsDialogStart } from '../evaluation/WeightsDialog';
 import { CALCULATION_FAILED, CalculatingSlot, CalculationStatus } from '../ui/CalculationStatus';
 import { LiveRegion, type Announcement } from '../ui/LiveRegion';
-import { FittedSelect } from '../ui/FittedSelect';
 import { IconButton } from '../ui/IconButton';
 import { SlidersIcon } from '../ui/icons';
 import { scrollToTop } from '../ui/reducedMotion';
 import surfaces from '../ui/surfaces.module.css';
 import { usePhoneLayout } from '../ui/usePhoneLayout';
+import { WeightTableCombobox } from '../ui/WeightTableCombobox';
 import compare from './Compare.module.css';
 import { ClearRules } from './ClearRules';
 import { CompareBlock } from './CompareBlock';
@@ -150,21 +149,16 @@ export function UpgradeStrategy({
       <LiveRegion announcement={announcement} />
       <div className={styles.head}>
         <span className={styles.field}>
-          <FittedSelect
-            shown={table ? table.name : CHOOSE}
-            fitClassName={styles.pickerFit}
+          <WeightTableCombobox
+            custom={customTables}
+            builtIn={builtInTables}
+            value={table ? table.name : null}
+            placeholder={CHOOSE}
+            label="Substat Weight Table"
             title={table?.name}
-            aria-label="Substat Weight Table"
-            value={table ? table.name : ''}
-            onChange={(event) => onTableChange(event.target.value)}
-          >
-            {!table && (
-              <option value="" disabled>
-                {CHOOSE}
-              </option>
-            )}
-            <TableOptions custom={customTables} builtIn={builtInTables} />
-          </FittedSelect>
+            className={styles.picker}
+            onPick={onTableChange}
+          />
           {table && (
             <IconButton
               label={`Weights of ${table.name}`}

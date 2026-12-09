@@ -27,10 +27,9 @@
   align-items: center;
 }
 
-/* As the Weight Table list's pickers: as wide as the name shown, not the longest option. */
-.pickerFit {
-  --picker-padding-x: 7px;
-  max-width: 22em;
+/* The Weight Table picker keeps its 16em; the buttons beside it never squeeze it. */
+.picker {
+  flex: none;
 }
 
 /* The sliders sit closer to the picker than the "New Weight Table" button does to them. */
@@ -104,9 +103,9 @@
     justify-content: space-between;
   }
 
-  .head .pickerFit {
+  .head .picker {
     flex: 1;
-    max-width: none;
+    width: auto;
   }
 
   .button {
