@@ -33,8 +33,8 @@ export interface WeightTableComboboxProps {
   builtIn: readonly NamedTable[];
   /** The current table's name, or null for none. */
   value: string | null;
-  /** What it reads while no table is picked. */
-  placeholder: string;
+  /** What it reads while no table is picked: "Search or pick…" unless given. */
+  placeholder?: string;
   /** Its accessible name, and its list's. */
   label: string;
   /** Called with a picked table's name; never with the current one. */
@@ -47,6 +47,8 @@ export interface WeightTableComboboxProps {
 }
 
 const NO_MATCHES = 'No matching Weight Tables';
+/** Short enough to fit beside the magnifier in the narrowest box. */
+const SEARCH_OR_PICK = 'Search or pick…';
 
 /** Pixels between the box and its list, and kept free at the window's edges. */
 const LIST_GAP = 2;
@@ -133,7 +135,7 @@ export function WeightTableCombobox({
   custom,
   builtIn,
   value,
-  placeholder,
+  placeholder = SEARCH_OR_PICK,
   label,
   onPick,
   title,

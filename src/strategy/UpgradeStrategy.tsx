@@ -60,8 +60,6 @@ const openingModes = ({ a, b }: RememberedStrategies): Record<StrategyName, bool
   B: b !== null && holdsUnfinishedRule(b),
 });
 
-const CHOOSE = 'Search or pick…';
-
 /**
  * The Upgrade Strategy tab (spec §8): the header, then one strategy's five Tune Stages and results, or, while comparing,
  * Strategy A and Strategy B side by side above "B compared with A".
@@ -154,7 +152,6 @@ export function UpgradeStrategy({
             custom={customTables}
             builtIn={builtInTables}
             value={table ? table.name : null}
-            placeholder={CHOOSE}
             label="Substat Weight Table"
             title={table?.name}
             className={styles.picker}

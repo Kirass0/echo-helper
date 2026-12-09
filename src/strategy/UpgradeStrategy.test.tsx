@@ -39,7 +39,7 @@ afterEach(() => {
 const picker = () => screen.getByRole('combobox', { name: 'Substat Weight Table' });
 const tableList = () => screen.getByRole('listbox', { name: 'Substat Weight Table' });
 /** The picker reads "Search or pick…", as no table is picked. */
-function expectChoose() {
+function expectPlaceholder() {
   expect(picker()).toHaveValue('');
   expect(picker()).toHaveAttribute('placeholder', 'Search or pick…');
 }
@@ -90,11 +90,16 @@ async function pickSubstats(user: User, opener: HTMLElement, substats: string[])
 describe('the header', () => {
   it('reads "Search or pick…" only until a table is picked, with no way back to none', async () => {
     const user = open();
-    expectChoose();
+    expectPlaceholder();
     await pickTable(user, picker(), 'Atk only');
     expect(picker()).toHaveDisplayValue('Atk only');
     await user.click(picker());
-    expect(within(tableList()).queryByRole('option', { name: 'Search or pick…' })).toBeNull();
+    // Only the tables are offered: no option puts the picker back to no table.
+    expect(
+      within(tableList())
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Atk only', 'Crit Rate only']);
   });
 
   it('offers the groups, with no "New Custom Weight Table…"', async () => {
@@ -241,7 +246,7 @@ describe('with no Weight Table', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     expect(screen.getByText(NO_TABLE)).toBeInTheDocument();
-    expectChoose();
+    expectPlaceholder();
     await pickTable(user, picker(), 'Atk only');
     expect(within(stage(3)).getByRole('button', { name: 'Crit Rate' })).toBeInTheDocument();
   });
@@ -536,7 +541,7 @@ describe('the results', () => {
 describe('the first visit', () => {
   it('holds "Crit first" with no Weight Table', async () => {
     const user = open();
-    expectChoose();
+    expectPlaceholder();
     await pickTable(user, picker(), 'Crit Rate only');
     expect(within(stage(2)).getByRole('combobox', { name: 'How many' })).toHaveDisplayValue('1');
     expect(within(stage(4)).getByRole('combobox', { name: 'How many' })).toHaveDisplayValue('2');

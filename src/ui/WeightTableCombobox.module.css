@@ -10,10 +10,13 @@
   min-width: 0;
 }
 
-/* `.box` raises it over a tab's own padding for its fields. */
+/*
+ * `.box` raises it over a tab's own padding for its fields. 26px each side keeps the text clear of the magnifier
+ * (7px in, 14px wide) and of the ▾: change them together.
+ */
 .box .input {
   width: 100%;
-  padding: 3px 26px 3px 26px;
+  padding: 3px 26px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -25,6 +28,7 @@
   opacity: 1;
 }
 
+/* The magnifier, vertically centred in the box's left padding; clicks go through to the input. */
 .magnifier {
   position: absolute;
   top: 50%;
