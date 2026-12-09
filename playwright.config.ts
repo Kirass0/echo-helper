@@ -2,7 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4173;
 
-// Runs against the built output (`vite build` first), served by `vite preview` under the Pages base path.
+// Runs against the built output, served by `vite preview` under the Pages base path. The server builds first, so a
+// run never tests a stale `dist`; a server already running is reused as it is.
 export default defineConfig({
   testDir: 'e2e',
   forbidOnly: !!process.env.CI,
@@ -18,7 +19,7 @@ export default defineConfig({
     { name: 'phone', use: { ...devices['Pixel 7'] } },
   ],
   webServer: {
-    command: `npx vite preview --port ${PORT} --strictPort`,
+    command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}/echo-helper/`,
     reuseExistingServer: !process.env.CI,
   },
