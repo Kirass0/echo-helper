@@ -9,6 +9,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type Ref,
 } from 'react';
+import { SearchIcon } from './icons';
 import styles from './WeightTableCombobox.module.css';
 
 /** What a parent can do with the picker. */
@@ -268,6 +269,10 @@ export function WeightTableCombobox({
 
   return (
     <span ref={boxRef} className={[styles.box, className].filter(Boolean).join(' ')}>
+      {/* The magnifier says, before any click, that typing searches it. */}
+      <span className={styles.magnifier} aria-hidden="true">
+        <SearchIcon />
+      </span>
       <input
         ref={input}
         type="text"

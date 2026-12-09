@@ -38,10 +38,10 @@ afterEach(() => {
 
 const picker = () => screen.getByRole('combobox', { name: 'Substat Weight Table' });
 const tableList = () => screen.getByRole('listbox', { name: 'Substat Weight Table' });
-/** The picker reads "Choose a Weight Table…", as no table is picked. */
+/** The picker reads "Search or pick…", as no table is picked. */
 function expectChoose() {
   expect(picker()).toHaveValue('');
-  expect(picker()).toHaveAttribute('placeholder', 'Choose a Weight Table…');
+  expect(picker()).toHaveAttribute('placeholder', 'Search or pick…');
 }
 const newTable = () => screen.getByRole('button', { name: 'New Weight Table' });
 const stage = (n: number) => screen.getByRole('region', { name: `Tune Stage ${n}/5 (+${n * 5})` });
@@ -88,15 +88,13 @@ async function pickSubstats(user: User, opener: HTMLElement, substats: string[])
 }
 
 describe('the header', () => {
-  it('reads "Choose a Weight Table…" only until a table is picked, with no way back to none', async () => {
+  it('reads "Search or pick…" only until a table is picked, with no way back to none', async () => {
     const user = open();
     expectChoose();
     await pickTable(user, picker(), 'Atk only');
     expect(picker()).toHaveDisplayValue('Atk only');
     await user.click(picker());
-    expect(
-      within(tableList()).queryByRole('option', { name: 'Choose a Weight Table…' }),
-    ).toBeNull();
+    expect(within(tableList()).queryByRole('option', { name: 'Search or pick…' })).toBeNull();
   });
 
   it('offers the groups, with no "New Custom Weight Table…"', async () => {

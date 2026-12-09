@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 
 /** Thin-stroke icons on a 24-unit grid, drawn in the current text colour. */
-function Icon({ children }: { children: ReactNode }) {
+function Icon({ children, size = 18 }: { children: ReactNode; size?: number }) {
   return (
     <svg
-      width="18"
-      height="18"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -66,6 +66,16 @@ export function MoonIcon() {
   return (
     <Icon>
       <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
+    </Icon>
+  );
+}
+
+/** Type to search: drawn small, inside a field. */
+export function SearchIcon() {
+  return (
+    <Icon size={14}>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5L20 20" />
     </Icon>
   );
 }

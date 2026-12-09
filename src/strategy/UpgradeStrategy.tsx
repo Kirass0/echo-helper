@@ -60,7 +60,7 @@ const openingModes = ({ a, b }: RememberedStrategies): Record<StrategyName, bool
   B: b !== null && holdsUnfinishedRule(b),
 });
 
-const CHOOSE = 'Choose a Weight Table…';
+const CHOOSE = 'Search or pick…';
 
 /**
  * The Upgrade Strategy tab (spec §8): the header, then one strategy's five Tune Stages and results, or, while comparing,

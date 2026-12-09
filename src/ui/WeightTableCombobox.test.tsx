@@ -26,7 +26,7 @@ function Picker({
         custom={custom}
         builtIn={builtIn}
         value={value}
-        placeholder="Choose a Weight Table…"
+        placeholder="Search or pick…"
         label="Substat Weight Table"
         title={value ?? undefined}
         onPick={(name) => {
@@ -84,12 +84,22 @@ describe('WeightTableCombobox', () => {
   it('shows the placeholder while no table is picked, and the picked name after', async () => {
     const user = renderPicker();
     expect(picker()).toHaveValue('');
-    expect(picker()).toHaveAttribute('placeholder', 'Choose a Weight Table…');
+    expect(picker()).toHaveAttribute('placeholder', 'Search or pick…');
     await user.click(picker());
     await user.click(screen.getByRole('option', { name: 'Jinhsi' }));
     expect(picker()).toHaveValue('Jinhsi');
     expect(picker()).toHaveAttribute('aria-expanded', 'false');
     expect(picker()).toHaveAttribute('title', 'Jinhsi');
+  });
+
+  it('shows a magnifier, hidden from screen readers, whether or not a table is picked', async () => {
+    const user = renderPicker();
+    const magnifier = () => picker().parentElement?.querySelector('svg');
+    expect(magnifier()).toBeInTheDocument();
+    expect(magnifier()?.closest('[aria-hidden="true"]')).not.toBeNull();
+    await user.click(picker());
+    await user.click(screen.getByRole('option', { name: 'Jinhsi' }));
+    expect(magnifier()).toBeInTheDocument();
   });
 
   it('opens on tabbing in with the current name selected and its option highlighted', async () => {

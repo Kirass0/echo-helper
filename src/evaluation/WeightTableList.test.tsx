@@ -127,13 +127,13 @@ describe('Substat Weight Tables list', () => {
     ).toEqual(['Crit Damage only', 'Crit Rate only']);
   });
 
-  it('reads "Choose a Weight Table…" while the list is empty, then "Add a Weight Table…"', async () => {
+  it('reads "Search or pick…" whether or not tables are listed', async () => {
     const user = open();
-    expect(addPicker()).toHaveAttribute('placeholder', 'Choose a Weight Table…');
+    expect(addPicker()).toHaveAttribute('placeholder', 'Search or pick…');
     expect(addPicker()).toHaveValue('');
 
     await listTables(user, 'Crit Rate only');
-    expect(addPicker()).toHaveAttribute('placeholder', 'Add a Weight Table…');
+    expect(addPicker()).toHaveAttribute('placeholder', 'Search or pick…');
     expect(addPicker()).toHaveValue('');
   });
 
@@ -270,7 +270,7 @@ describe('Substat Weight Tables list', () => {
     expect(
       screen.getByText('Pick a Substat Weight Table for your Resonator below.'),
     ).toBeInTheDocument();
-    expect(addPicker()).toHaveAttribute('placeholder', 'Choose a Weight Table…');
+    expect(addPicker()).toHaveAttribute('placeholder', 'Search or pick…');
     expect(addPicker()).toHaveFocus();
   });
 

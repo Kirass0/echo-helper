@@ -211,7 +211,7 @@ describe('remembering Upgrade Strategy', () => {
     const { user } = open();
     expect(screen.getByText(NO_TABLE)).toBeInTheDocument();
     expect(picker()).toHaveValue('');
-    expect(picker()).toHaveAttribute('placeholder', 'Choose a Weight Table…');
+    expect(picker()).toHaveAttribute('placeholder', 'Search or pick…');
     await pickTable(user, picker(), 'Atk only');
     expect(within(stage(1)).getByRole('textbox', { name: /Echo Score/ })).toHaveValue('12.5');
   });

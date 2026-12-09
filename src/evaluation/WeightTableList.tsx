@@ -213,7 +213,7 @@ export function WeightTableList({
           ref={addRef}
           {...offered((table) => !listedNames.has(table.name))}
           value={null}
-          placeholder={rows.length ? 'Add a Weight Table…' : 'Choose a Weight Table…'}
+          placeholder="Search or pick…"
           label="Add a Weight Table"
           className={styles.add}
           onPick={onAdd}

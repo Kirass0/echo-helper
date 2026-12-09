@@ -27,7 +27,7 @@
   align-items: center;
 }
 
-/* The Weight Table picker keeps its 14em; the buttons beside it never squeeze it. */
+/* The Weight Table picker keeps its 14.5em; the buttons beside it never squeeze it. */
 .picker {
   flex: none;
 }

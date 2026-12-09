@@ -208,7 +208,7 @@ describe('Results for the table in focus', () => {
   it('lists the built-ins alphabetically in the add picker', async () => {
     const user = open();
     const picker = screen.getByRole('combobox', { name: 'Add a Weight Table' });
-    expect(picker).toHaveAttribute('placeholder', 'Choose a Weight Table…');
+    expect(picker).toHaveAttribute('placeholder', 'Search or pick…');
     expect(await groupsOffered(user, picker)).toEqual([['Built-in', 'Atk only', 'Crit Rate only']]);
   });
 

@@ -38,8 +38,8 @@ The "Substat Weight Table" label in front of Upgrade Strategy's picker is remove
    showed before, so that half-typed text never sticks.
 8. As a player, I want each picker to offer the same tables as today: the add picker only offers tables not yet listed,
    a row's swap picker offers its own table and those not yet listed, and Upgrade Strategy's picker offers every table.
-9. As a player, I want the add picker to keep its "Choose a Weight Table…" / "Add another Weight Table…" text while it
-   is empty, and Upgrade Strategy's to keep its "choose" text while no table is picked.
+9. As a player, I want the add picker and Upgrade Strategy's picker to read "Search or pick…" in a muted colour while
+   empty, and every picker to show a magnifier on its left, so that I can tell at a glance that typing searches it.
 10. As a player, I want a "New Weight Table" button just to the right of Echo Evaluation's add picker, on the same line,
     so that making a Custom table is easy to find.
 11. As a phone player, I want that button to drop below the full-width add picker when there is no room beside it.
@@ -50,7 +50,7 @@ The "Substat Weight Table" label in front of Upgrade Strategy's picker is remove
     list, in focus; on Upgrade Strategy it becomes the picked table.
 14. As a keyboard player, I want focus to go back to the "New Weight Table" button when that dialog closes, whether I
     saved or cancelled.
-15. As a desktop player, I want every picker to be the same fixed width, 16em, so that the pickers line up and there is
+15. As a desktop player, I want every picker to be the same fixed width, 14.5em, so that the pickers line up and there is
     always room to type.
 16. As a player with a long Custom table name, I want it cut off with "…" in the picker, but shown in full in the open
     list and on hover.
@@ -80,7 +80,7 @@ The "Substat Weight Table" label in front of Upgrade Strategy's picker is remove
   highlights the first match. ArrowUp/ArrowDown move the highlight across groups, and Enter or a click picks. Escape,
   blur or Tab without picking closes the list and puts back the current value's name. Picking the current table again
   changes nothing.
-- **Width**: 16em on desktop for all three pickers, with text overflow ending in "…". The open list may be wider than
+- **Width**: 14.5em on desktop for all three pickers, with text overflow ending in "…". The open list may be wider than
   the input so that long names fit. On a phone, the pickers keep today's full-width layout.
 - **`NEW_TABLE`** and both "New Custom Weight Table…" options are removed. `TableOptions` is either folded into the
   combobox or reduced to the grouping and sorting it does.
@@ -112,7 +112,7 @@ The "Substat Weight Table" label in front of Upgrade Strategy's picker is remove
 - **New tests**: focus returns to the "New Weight Table" button after the dialog is cancelled and after it is saved,
   on both tabs. Upgrade Strategy shows no "Substat Weight Table" label but its picker keeps that accessible name.
 - **E2E**: on desktop and phone, typing into a picker filters it and picking from the filtered list works. On desktop,
-  the pickers are 16em wide.
+  the pickers are 14.5em wide.
 
 ## Out of Scope
 
@@ -127,6 +127,7 @@ The "Substat Weight Table" label in front of Upgrade Strategy's picker is remove
 
 - No design prototype exists for this change, so the UI review step reports "No design prototype for this screen:
   skipped."
-- The longest Built-in table name, "Electro Rover (subDPS)", fits in 16em with room to spare.
+- The longest Built-in table name, "Electro Rover (subDPS)", fits in 14.5em beside the magnifier, with about
+  1px to spare.
 - No glossary terms change: "Weight Table" is already the glossary's short form of Substat Weight Table, and the button
   makes a Custom Substat Weight Table.
