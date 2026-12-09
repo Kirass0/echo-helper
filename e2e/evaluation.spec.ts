@@ -260,7 +260,7 @@ test.describe('Echo Evaluation', () => {
     await list.getByRole('option', { name: 'Electro Rover (subDPS)' }).click();
     await expect(list).toBeHidden();
     await expect(add).toHaveValue('');
-    await expect(add).toHaveAttribute('placeholder', 'Add another Weight Table…');
+    await expect(add).toHaveAttribute('placeholder', 'Add a Weight Table…');
     await expect(page.getByRole('heading', { name: 'Electro Rover (subDPS)' })).toBeVisible();
   });
 
@@ -271,5 +271,24 @@ test.describe('Echo Evaluation', () => {
     const fontSize = await add.evaluate((input) => parseFloat(getComputedStyle(input).fontSize));
     const box = await add.boundingBox();
     expect(box?.width).toBeCloseTo(14 * fontSize, 0);
+  });
+
+  test("fits the add picker's prompt text whole on desktop", async ({ page, isMobile }) => {
+    test.skip(isMobile, 'On a phone the add picker takes the full width.');
+    await page.goto('#evaluation');
+    const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
+    // Puts the prompt text in as the value for a moment: it fits if the box doesn't overflow.
+    const fits = () =>
+      add.evaluate((input: HTMLInputElement) => {
+        input.value = input.placeholder;
+        const whole = input.scrollWidth <= input.clientWidth;
+        input.value = '';
+        return whole;
+      });
+    await expect(add).toHaveAttribute('placeholder', 'Choose a Weight Table…');
+    expect(await fits()).toBe(true);
+    await pickTable(add, 'Mornye');
+    await expect(add).toHaveAttribute('placeholder', 'Add a Weight Table…');
+    expect(await fits()).toBe(true);
   });
 });
