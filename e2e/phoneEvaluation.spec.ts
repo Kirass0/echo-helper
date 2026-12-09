@@ -22,7 +22,7 @@ test.describe('Echo Evaluation on a phone', () => {
     await addSubstat(page, 'Crit Rate', '8.1%');
     await addSubstat(page, 'Crit Damage', '16.2%');
     const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
-    await add.selectOption({ label: 'New Custom Weight Table…' });
+    await page.getByRole('button', { name: 'New Weight Table' }).click();
     const sheet = page.getByRole('dialog');
     await sheet.getByRole('textbox', { name: 'Name' }).fill('Changli (my rotation, quickswap)');
     await sheet.getByRole('button', { name: 'Save' }).click();

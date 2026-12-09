@@ -214,9 +214,9 @@ export const ABOUT_SECTIONS: readonly AboutSection[] = [
           </li>
         </ul>
         <p>
-          <strong>Custom tables.</strong> Make your own with “New Custom Weight Table…” in any table
-          picker, or by duplicating a table. Custom tables can be edited, renamed and deleted, carry
-          a “Custom” tag, and are kept only in your browser.
+          <strong>Custom tables.</strong> Make your own with the “New Weight Table” button, beside
+          the table pickers, or by duplicating a table. Custom tables can be edited, renamed and
+          deleted, carry a “Custom” tag, and are kept only in your browser.
         </p>
       </>
     ),

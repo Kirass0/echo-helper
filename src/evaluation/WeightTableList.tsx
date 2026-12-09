@@ -16,7 +16,8 @@ import { formatChance, formatEchoScore } from './format';
 import { INVALID_NUMBER_MESSAGE, parseNonNegativeNumber } from '../ui/nonNegativeNumber';
 import { Term } from '../ui/Term';
 import { usePhoneLayout } from '../ui/usePhoneLayout';
-import { CustomTag, NEW_TABLE, TableOptions } from './TableOptions';
+import buttons from '../ui/buttons.module.css';
+import { CustomTag, TableOptions } from './TableOptions';
 import { TERM_TOOLTIPS } from './termTooltips';
 import styles from './WeightTableList.module.css';
 
@@ -48,7 +49,7 @@ export interface WeightTableListProps {
   onTargetsChange(name: string, targets: TargetTexts): void;
   /** Opens the weights dialog on a listed table. */
   onOpenWeights(name: string): void;
-  /** Opens the weights dialog on a new blank table: "New Custom Weight Table…". */
+  /** Opens the weights dialog on a new blank table: the "New Weight Table" button. */
   onNewTable(): void;
   /** Whether the weights dialog is open: when it closes with its opener gone, the list places focus. */
   weightsDialogOpen: boolean;
@@ -96,7 +97,7 @@ export function WeightTableList({
   // The weights dialog gives focus back to its opener. When that is gone with its row (the table deleted, here or in
   // another tab), focus goes to the sliders of the row taking its place, or of the row above if it was last, else to
   // the add picker: as a row's × does (spec §15).
-  /** The index of the row whose sliders opened the dialog; null when the add picker did. */
+  /** The index of the row whose sliders opened the dialog; null when the "New Weight Table" button did. */
   const dialogOpenedFrom = useRef<number | null>(null);
   const dialogWasOpen = useRef(weightsDialogOpen);
   useLayoutEffect(() => {
@@ -205,24 +206,31 @@ export function WeightTableList({
             ))}
           </ul>
         ))}
-      <select
-        ref={addRef}
-        className={styles.add}
-        aria-label="Add a Weight Table"
-        value=""
-        onChange={(event) => {
-          if (event.target.value === NEW_TABLE) {
+      {/* The button sits right of the add picker; on a phone it drops below it when there is no room. */}
+      <div className={styles.addRow}>
+        <select
+          ref={addRef}
+          className={styles.add}
+          aria-label="Add a Weight Table"
+          value=""
+          onChange={(event) => onAdd(event.target.value)}
+        >
+          <option value="" disabled>
+            {rows.length ? 'Add another Weight Table…' : 'Choose a Weight Table…'}
+          </option>
+          {options((table) => !listedNames.has(table.name))}
+        </select>
+        <button
+          type="button"
+          className={buttons.button}
+          onClick={() => {
             dialogOpenedFrom.current = null;
             onNewTable();
-          } else onAdd(event.target.value);
-        }}
-      >
-        <option value="" disabled>
-          {rows.length ? 'Add another Weight Table…' : 'Choose a Weight Table…'}
-        </option>
-        {options((table) => !listedNames.has(table.name))}
-        <option value={NEW_TABLE}>New Custom Weight Table…</option>
-      </select>
+          }}
+        >
+          New Weight Table
+        </button>
+      </div>
     </section>
   );
 }

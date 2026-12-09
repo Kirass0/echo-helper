@@ -95,9 +95,7 @@ test.describe('Substat Weight Tables list', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     const name = 'Changli (my rotation)';
     await page.goto('#evaluation');
-    await page.getByRole('combobox', { name: 'Add a Weight Table' }).selectOption({
-      label: 'New Custom Weight Table…',
-    });
+    await page.getByRole('button', { name: 'New Weight Table' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
     await dialog.getByRole('button', { name: 'Save' }).click();
@@ -141,6 +139,44 @@ test.describe('Substat Weight Tables list pickers', () => {
       // Never narrower than its name, and at most a little wider: not as wide as the longest table's name.
       expect(past, name).toBeGreaterThanOrEqual(-0.5);
       expect(past, name).toBeLessThanOrEqual(8);
+    }
+  });
+});
+
+test.describe('the "New Weight Table" button', () => {
+  test('sits just right of the add picker on desktop, and drops below it on a narrow phone', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.goto('#evaluation');
+    if (isMobile) await page.setViewportSize({ width: 320, height: 800 });
+    const add = await page.getByRole('combobox', { name: 'Add a Weight Table' }).boundingBox();
+    const button = await page.getByRole('button', { name: 'New Weight Table' }).boundingBox();
+    if (!add || !button) throw new Error('Nothing to measure');
+    if (isMobile) {
+      // Below the add picker, which fills its line.
+      expect(button.y).toBeGreaterThanOrEqual(add.y + add.height);
+      expect(add.width).toBeGreaterThan(button.width + 8);
+    } else {
+      // On the same line, a little to the right.
+      expect(button.x).toBeGreaterThan(add.x + add.width);
+      expect(button.x - (add.x + add.width)).toBeLessThanOrEqual(16);
+      expect(Math.abs(button.y + button.height / 2 - (add.y + add.height / 2))).toBeLessThan(2);
+    }
+  });
+
+  test('opens the "New Custom Weight Table" dialog, and has focus back when it closes', async ({
+    page,
+  }) => {
+    for (const hash of ['#evaluation', '#strategy']) {
+      await page.goto(hash);
+      const button = page.getByRole('button', { name: 'New Weight Table' });
+      await button.click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByRole('heading')).toHaveText('New Custom Weight Table');
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(dialog).toBeHidden();
+      await expect(button, hash).toBeFocused();
     }
   });
 });

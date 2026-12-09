@@ -96,7 +96,6 @@ describe('Substat Weight Tables list', () => {
       'Add another Weight Table…',
       'Atk only',
       'Crit Damage only',
-      'New Custom Weight Table…',
     ]);
 
     await listTables(user, 'Atk only', 'Crit Damage only');
@@ -291,6 +290,38 @@ describe('Weight Table rows by keyboard', () => {
 
     await user.keyboard('{Enter}');
     expect(document.activeElement).toBe(addPicker());
+  });
+});
+
+describe('the "New Weight Table" button', () => {
+  const newTable = () => button('New Weight Table');
+  const dialog = () => screen.getByRole('dialog');
+
+  it('sits right after the add picker, which offers no "New Custom Weight Table…"', () => {
+    open();
+    expect(addPicker().compareDocumentPosition(newTable())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(optionsOf(addPicker())).not.toContain('New Custom Weight Table…');
+  });
+
+  it('opens the "New Custom Weight Table" dialog, and takes focus back when it is cancelled', async () => {
+    const user = open();
+    await user.click(newTable());
+    expect(within(dialog()).getByRole('heading')).toHaveTextContent(/^New Custom Weight Table$/);
+    await user.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(newTable()).toHaveFocus();
+  });
+
+  it('adds a saved table to the end of the list, in focus, and takes focus back when it closes', async () => {
+    const user = open();
+    await listTables(user, 'Crit Rate only');
+    await user.click(newTable());
+    await user.click(within(dialog()).getByRole('button', { name: 'Save' }));
+    await user.keyboard('{Escape}');
+    expect(rowPicker('New Weight Table')).toBeInTheDocument();
+    expect(focusedRowIndex()).toBe(1);
+    expect(newTable()).toHaveFocus();
   });
 });
 

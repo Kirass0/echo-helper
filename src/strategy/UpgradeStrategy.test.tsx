@@ -36,6 +36,7 @@ afterEach(() => {
 });
 
 const picker = () => screen.getByRole('combobox', { name: 'Substat Weight Table' });
+const newTable = () => screen.getByRole('button', { name: 'New Weight Table' });
 const stage = (n: number) => screen.getByRole('region', { name: `Tune Stage ${n}/5 (+${n * 5})` });
 const results = () => screen.getByRole('region', { name: 'Results' });
 const NO_TABLE = 'Pick a Substat Weight Table above to build an Upgrade Strategy.';
@@ -88,12 +89,40 @@ describe('the header', () => {
     expect(within(picker()).queryByRole('option', { name: 'Choose a Weight Table…' })).toBeNull();
   });
 
-  it('offers the two groups, then "New Custom Weight Table…"', () => {
+  it('offers the groups, with no "New Custom Weight Table…"', () => {
     open();
     const groups = within(picker()).getAllByRole('group');
     expect(groups.map((group) => group.getAttribute('label'))).toEqual(['Built-in']);
-    const options = within(picker()).getAllByRole('option');
-    expect(options.at(-1)).toHaveTextContent('New Custom Weight Table…');
+    expect(within(picker()).queryByRole('option', { name: 'New Custom Weight Table…' })).toBeNull();
+  });
+
+  it('shows no "Substat Weight Table" label or tooltip before the picker, which keeps that name', () => {
+    open();
+    expect(picker()).toBeInTheDocument();
+    expect(screen.queryByText('Substat Weight Table')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Substat Weight Table' })).toBeNull();
+  });
+
+  it('reads picker, sliders, then "New Weight Table", the sliders only while a table is picked', async () => {
+    const user = open();
+    expect(screen.queryByRole('button', { name: /^Weights of / })).toBeNull();
+    expect(picker().compareDocumentPosition(newTable())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    await user.selectOptions(picker(), 'Atk only');
+    const sliders = screen.getByRole('button', { name: 'Weights of Atk only' });
+    expect(picker().compareDocumentPosition(sliders)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(sliders.compareDocumentPosition(newTable())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('opens the "New Custom Weight Table" dialog from "New Weight Table", and takes focus back when it is cancelled', async () => {
+    const user = await openWithTable('Atk only');
+    await user.click(newTable());
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('heading')).toHaveTextContent(/^New Custom Weight Table$/);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(picker()).toHaveDisplayValue('Atk only');
+    expect(newTable()).toHaveFocus();
   });
 
   it('opens the weights of the picked table from the sliders beside the picker', async () => {
@@ -102,9 +131,9 @@ describe('the header', () => {
     expect(within(screen.getByRole('dialog')).getByRole('heading')).toHaveTextContent('Atk only');
   });
 
-  it('makes a new Custom table saved from the picker the strategy’s table', async () => {
+  it('makes a new Custom table the strategy’s table, and takes focus back when the dialog closes', async () => {
     const user = open();
-    await user.selectOptions(picker(), 'New Custom Weight Table…');
+    await user.click(newTable());
     const dialog = screen.getByRole('dialog');
     await user.clear(within(dialog).getByRole('textbox', { name: 'Name' }));
     await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Mine');
@@ -116,6 +145,7 @@ describe('the header', () => {
         .getAllByRole('group')
         .map((g) => g.getAttribute('label')),
     ).toEqual(['Custom', 'Built-in']);
+    expect(newTable()).toHaveFocus();
   });
 });
 
@@ -137,10 +167,7 @@ describe('a renamed Custom table', () => {
   it('stays the strategy’s table when renamed on Echo Evaluation', async () => {
     const user = open();
     goTo('#evaluation');
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Add a Weight Table' }),
-      'New Custom Weight Table…',
-    );
+    await user.click(newTable());
     await saveCustomTable(user, 'Mine');
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Weights of Mine' }));
@@ -151,7 +178,7 @@ describe('a renamed Custom table', () => {
 
   it('stays listed on Echo Evaluation when renamed on Upgrade Strategy', async () => {
     const user = open();
-    await user.selectOptions(picker(), 'New Custom Weight Table…');
+    await user.click(newTable());
     await saveCustomTable(user, 'Mine');
     await user.keyboard('{Escape}');
     goTo('#evaluation');
@@ -179,7 +206,7 @@ describe('with no Weight Table', () => {
 
   it('keeps the strategy underneath while its table is gone', async () => {
     const user = open();
-    await user.selectOptions(picker(), 'New Custom Weight Table…');
+    await user.click(newTable());
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
     await addCountRule(user, 3, ['Crit Rate']);
     await user.click(screen.getByRole('button', { name: /^Weights of / }));

@@ -10,20 +10,20 @@ See `.scratch/weight-table-picker/spec.md`.
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] No table picker offers "New Custom Weight Table…" any more, on either tab
-- [ ] Echo Evaluation shows a "New Weight Table" text button just right of the add picker, on the same line on desktop
-- [ ] On a phone, the button drops below the full-width add picker when there is no room beside it
-- [ ] Upgrade Strategy's header reads [picker] [sliders] [New Weight Table], with the sliders shown only while a table is
+- [x] No table picker offers "New Custom Weight Table…" any more, on either tab
+- [x] Echo Evaluation shows a "New Weight Table" text button just right of the add picker, on the same line on desktop
+- [x] On a phone, the button drops below the full-width add picker when there is no room beside it
+- [x] Upgrade Strategy's header reads [picker] [sliders] [New Weight Table], with the sliders shown only while a table is
       picked, as today
-- [ ] Upgrade Strategy shows no visible "Substat Weight Table" label or its tooltip; the picker's accessible name is
+- [x] Upgrade Strategy shows no visible "Substat Weight Table" label or its tooltip; the picker's accessible name is
       still "Substat Weight Table"
-- [ ] The button opens the "New Custom Weight Table" dialog; saving adds the new table to the end of Echo Evaluation's
+- [x] The button opens the "New Custom Weight Table" dialog; saving adds the new table to the end of Echo Evaluation's
       list, in focus, or makes it Upgrade Strategy's picked table, as the old option did
-- [ ] When the dialog closes, saved or cancelled, focus returns to the "New Weight Table" button, on both tabs
-- [ ] Echo Evaluation's existing focus fallbacks still work: a deleted table's row hands focus to the next or previous
+- [x] When the dialog closes, saved or cancelled, focus returns to the "New Weight Table" button, on both tabs
+- [x] Echo Evaluation's existing focus fallbacks still work: a deleted table's row hands focus to the next or previous
       row's sliders, else the add picker; a × removing the last row focuses the add picker
-- [ ] The About page's "Custom tables" paragraph points to the "New Weight Table" button
-- [ ] Unit and e2e tests that picked "New Custom Weight Table…" click the button instead; new tests cover focus returning
+- [x] The About page's "Custom tables" paragraph points to the "New Weight Table" button
+- [x] Unit and e2e tests that picked "New Custom Weight Table…" click the button instead; new tests cover focus returning
       to the button after cancel and after save on both tabs, and the label's absence on Upgrade Strategy

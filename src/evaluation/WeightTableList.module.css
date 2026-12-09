@@ -177,6 +177,21 @@
   max-width: 100%;
 }
 
+/* The add picker, then the "New Weight Table" button on the same line; the button wraps below when there is no room. */
+.addRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* On a phone the add picker fills its line, so a button that can't fit beside it drops below it. */
+@media (max-width: 600px) {
+  .add {
+    flex: 1 1 auto;
+  }
+}
+
 /* The picker takes the room left beside a Custom table's tag. */
 .nameCell {
   display: flex;

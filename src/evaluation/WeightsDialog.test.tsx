@@ -172,12 +172,12 @@ describe('the weights dialog', () => {
   it('lists the Custom group first in every picker, then Built-in, each alphabetical', async () => {
     const user = open();
     await user.selectOptions(addPicker(), 'Atk only');
-    await user.selectOptions(addPicker(), 'New Custom Weight Table…');
+    await user.click(button('New Weight Table'));
     await user.clear(nameField());
     await user.type(nameField(), 'Zed');
     await user.click(inDialog().getByRole('button', { name: 'Save' }));
     await user.keyboard('{Escape}');
-    await user.selectOptions(addPicker(), 'New Custom Weight Table…');
+    await user.click(button('New Weight Table'));
     await user.clear(nameField());
     await user.type(nameField(), 'Bee');
     await user.click(inDialog().getByRole('button', { name: 'Save' }));
@@ -193,24 +193,22 @@ describe('the weights dialog', () => {
       ['Custom', 'Bee', 'Zed'],
       ['Built-in', 'Atk only', 'Crit Rate only'],
     ]);
-    const options = within(addPicker()).getAllByRole('option');
-    expect(options[options.length - 1]).toHaveTextContent('New Custom Weight Table…');
   });
 
   it('names blank tables "New Weight Table", then "New Weight Table 2"', async () => {
     const user = open();
-    await user.selectOptions(addPicker(), 'New Custom Weight Table…');
+    await user.click(button('New Weight Table'));
     expect(nameField()).toHaveValue('New Weight Table');
     expect(nameField()).toHaveFocus();
     expect(weightField('Crit Rate')).toHaveValue('0');
     await user.click(inDialog().getByRole('button', { name: 'Save' }));
     await user.keyboard('{Escape}');
     expect(rowPicker('New Weight Table')).toBeInTheDocument();
-    expect(addPicker()).toHaveFocus();
+    expect(button('New Weight Table')).toHaveFocus();
 
-    await user.selectOptions(addPicker(), 'New Custom Weight Table…');
+    await user.click(button('New Weight Table'));
     expect(nameField()).toHaveValue('New Weight Table 2');
-    // Cancel from the add picker creates nothing and closes the dialog.
+    // Cancel on a new table creates nothing and closes the dialog.
     await user.click(inDialog().getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(rows()).toHaveLength(1);
@@ -240,7 +238,7 @@ describe('the dialog’s title', () => {
     await user.click(inDialog().getByRole('button', { name: 'Cancel' }));
     await user.keyboard('{Escape}');
 
-    await user.selectOptions(addPicker(), 'New Custom Weight Table…');
+    await user.click(button('New Weight Table'));
     expect(title()).toHaveTextContent(/^New Custom Weight Table$/);
   });
 });
@@ -309,7 +307,7 @@ describe('the editor’s order', () => {
 
   it('offers a new blank table in the usual Substat order', async () => {
     const user = open([MIXED]);
-    await user.selectOptions(addPicker(), 'New Custom Weight Table…');
+    await user.click(button('New Weight Table'));
     expect(editorSubstats()).toEqual([
       'Crit Rate',
       'Crit Damage',
@@ -411,7 +409,7 @@ describe('a draft', () => {
 
   it('shows a rejected field’s problem at the field and blocks Save', async () => {
     const user = open();
-    await user.selectOptions(addPicker(), 'New Custom Weight Table…');
+    await user.click(button('New Weight Table'));
     await user.type(weightField('Flat HP'), '-1');
     expect(weightField('Flat HP')).toHaveAccessibleDescription('Enter a number of 0 or more.');
     expect(inDialog().getByRole('button', { name: 'Save' })).toBeDisabled();
@@ -427,7 +425,7 @@ describe('a draft', () => {
 
   it('accepts at most 40 characters in the name, cutting a paste at 40', async () => {
     const user = open();
-    await user.selectOptions(addPicker(), 'New Custom Weight Table…');
+    await user.click(button('New Weight Table'));
     await user.clear(nameField());
     await user.paste('x'.repeat(50));
     expect(nameField()).toHaveValue('x'.repeat(40));
@@ -533,13 +531,13 @@ describe('renaming and deleting a Custom table', () => {
     expect(addPicker()).toHaveFocus();
   });
 
-  it('gives focus back to the add picker after deleting a table it made', async () => {
+  it('gives focus back to the "New Weight Table" button after deleting a table it made', async () => {
     const user = open();
-    await user.selectOptions(addPicker(), 'New Custom Weight Table…');
+    await user.click(button('New Weight Table'));
     await user.click(inDialog().getByRole('button', { name: 'Save' }));
     await user.click(inDialog().getByRole('button', { name: 'Delete' }));
     await user.click(inDialog().getByRole('button', { name: 'Delete' }));
-    expect(addPicker()).toHaveFocus();
+    expect(button('New Weight Table')).toHaveFocus();
   });
 
   it('closes on Escape while asking, deleting nothing, and gives focus back to its opener', async () => {

@@ -33,8 +33,8 @@
   max-width: 22em;
 }
 
-/* The sliders sit closer to the picker than the label does. */
-.pickerFit + * {
+/* The sliders sit closer to the picker than the "New Weight Table" button does to them. */
+.sliders {
   margin-left: -4px;
 }
 

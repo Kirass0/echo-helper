@@ -58,7 +58,7 @@ const notices = () =>
     .map((notice) => notice.textContent);
 
 async function makeTable(user: ReturnType<typeof userEvent.setup>, name: string) {
-  await user.selectOptions(addPicker(), 'New Custom Weight Table…');
+  await user.click(button('New Weight Table'));
   await user.clear(dialog().getByRole('textbox', { name: 'Name' }));
   await user.type(dialog().getByRole('textbox', { name: 'Name' }), name);
   await user.type(dialog().getByRole('textbox', { name: 'Crit Rate' }), '3');
@@ -145,7 +145,7 @@ describe('remembering Custom Weight Tables', () => {
       await user.click(button('Weights of Atk only'));
       expect(dialog().getByRole('heading')).toHaveTextContent('Atk only');
       await user.keyboard('{Escape}');
-      await user.selectOptions(addPicker(), 'New Custom Weight Table…');
+      await user.click(button('New Weight Table'));
       expect(dialog().getByRole('heading')).toHaveTextContent('New Custom Weight Table');
     },
   );

@@ -4,9 +4,8 @@ import type { StrategyName } from '../calculation/protocol';
 import { BUILT_IN_TABLES, findTable, type WeightTableData } from '../catalogue/catalogue';
 import { deleteCustomTable, saveCustomTable } from '../customTables/customTableEdits';
 import type { TableEvents } from '../customTables/tableEvents';
-import { NEW_TABLE, TableOptions } from '../evaluation/TableOptions';
+import { TableOptions } from '../evaluation/TableOptions';
 import { formatRate } from '../evaluation/format';
-import { TERM_TOOLTIPS } from '../evaluation/termTooltips';
 import { WeightsDialog, type WeightsDialogStart } from '../evaluation/WeightsDialog';
 import { CALCULATION_FAILED, CalculatingSlot, CalculationStatus } from '../ui/CalculationStatus';
 import { LiveRegion, type Announcement } from '../ui/LiveRegion';
@@ -15,7 +14,6 @@ import { IconButton } from '../ui/IconButton';
 import { SlidersIcon } from '../ui/icons';
 import { scrollToTop } from '../ui/reducedMotion';
 import surfaces from '../ui/surfaces.module.css';
-import { Term } from '../ui/Term';
 import { usePhoneLayout } from '../ui/usePhoneLayout';
 import compare from './Compare.module.css';
 import { ClearRules } from './ClearRules';
@@ -152,17 +150,13 @@ export function UpgradeStrategy({
       <LiveRegion announcement={announcement} />
       <div className={styles.head}>
         <span className={styles.field}>
-          <Term tooltip={TERM_TOOLTIPS['Substat Weight Table']}>Substat Weight Table</Term>
           <FittedSelect
             shown={table ? table.name : CHOOSE}
             fitClassName={styles.pickerFit}
             title={table?.name}
             aria-label="Substat Weight Table"
             value={table ? table.name : ''}
-            onChange={(event) => {
-              if (event.target.value === NEW_TABLE) setDialog({ kind: 'new' });
-              else onTableChange(event.target.value);
-            }}
+            onChange={(event) => onTableChange(event.target.value)}
           >
             {!table && (
               <option value="" disabled>
@@ -170,15 +164,22 @@ export function UpgradeStrategy({
               </option>
             )}
             <TableOptions custom={customTables} builtIn={builtInTables} />
-            <option value={NEW_TABLE}>New Custom Weight Table…</option>
           </FittedSelect>
           {table && (
             <IconButton
               label={`Weights of ${table.name}`}
               icon={<SlidersIcon />}
+              className={styles.sliders}
               onClick={() => setDialog({ kind: 'view', name: table.name })}
             />
           )}
+          <button
+            type="button"
+            className={styles.button}
+            onClick={() => setDialog({ kind: 'new' })}
+          >
+            New Weight Table
+          </button>
         </span>
         {/* While comparing, each strategy has its own example picker. */}
         {!comparing && <ExamplePicker draft={a.draft} disabled={!table} onLoad={a.loadExample} />}
