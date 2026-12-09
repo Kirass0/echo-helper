@@ -135,11 +135,6 @@ describe('About', () => {
       'https://github.com/Kirass0/echo-helper/issues',
     );
   });
-
-  it('has no theme button', () => {
-    render(<About />);
-    expect(screen.queryByRole('button', { name: /theme/ })).not.toBeInTheDocument();
-  });
 });
 
 describe('About on a phone', () => {

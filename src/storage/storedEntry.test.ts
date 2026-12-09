@@ -136,10 +136,12 @@ describe('stored entry', () => {
     });
 
     it('keeps what the validator salvages', () => {
-      const { env } = memoryEnvironment({
+      const { env, items } = memoryEnvironment({
         'test.counter': JSON.stringify({ version: 1, data: { count: 'seven' } }),
       });
       expect(createStoredEntry(counterV1, env).load()).toEqual({ count: 0 });
+      // Salvaged, not reset: the entry is still there.
+      expect(items.has('test.counter')).toBe(true);
     });
   });
 

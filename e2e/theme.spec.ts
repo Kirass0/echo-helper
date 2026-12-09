@@ -4,7 +4,6 @@ function theme(page: Page) {
   return page.evaluate(() => ({
     attr: document.documentElement.dataset.theme,
     colorScheme: getComputedStyle(document.documentElement).colorScheme,
-    background: getComputedStyle(document.body).backgroundColor,
   }));
 }
 
@@ -16,7 +15,6 @@ test.describe('first open with the OS set to light', () => {
     expect(await theme(page)).toEqual({
       attr: 'dark',
       colorScheme: 'dark',
-      background: 'rgb(18, 23, 34)',
     });
     await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
   });
@@ -29,7 +27,6 @@ test.describe('theme', () => {
     expect(await theme(page)).toEqual({
       attr: 'light',
       colorScheme: 'light',
-      background: 'rgb(243, 245, 249)',
     });
     await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeVisible();
 

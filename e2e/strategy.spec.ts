@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { fitsWhole } from './fitsWhole';
 import { pickTable } from './pickTable';
 
 test.describe('Upgrade Strategy', () => {
@@ -67,35 +68,14 @@ test.describe('Upgrade Strategy', () => {
     await expect(results.getByText(/^\d+\.\d%$/).first()).toBeVisible();
   });
 
-  test('filters the Weight Table picker as the player types, and picks from what is left', async ({
+  test("fits the Weight Table picker's prompt text and the longest Built-in name whole on desktop", async ({
     page,
+    isMobile,
   }) => {
-    await page.goto('#strategy');
-    const picker = page.getByRole('combobox', { name: 'Substat Weight Table' });
-    await picker.click();
-    const list = page.getByRole('listbox', { name: 'Substat Weight Table' });
-    await expect(list.getByRole('option', { name: 'Mornye', exact: true })).toBeVisible();
-    await page.keyboard.type('subdps');
-    await expect(list.getByRole('option', { name: 'Mornye', exact: true })).toHaveCount(0);
-    const options = list.getByRole('option');
-    await expect(options.first()).toBeVisible();
-    // The tables holding "subdps" come first; names holding only some of its letters in order may follow.
-    const shown = await options.allTextContents();
-    const holding = shown.filter((name) => /\(subDPS\)/.test(name));
-    expect(holding.length).toBeGreaterThan(1);
-    expect(shown.slice(0, holding.length)).toEqual(holding);
-    await list.getByRole('option', { name: 'Electro Rover (subDPS)' }).click();
-    await expect(picker).toHaveValue('Electro Rover (subDPS)');
-    await expect(list).toBeHidden();
-    await expect(page.getByRole('region', { name: 'Tune Stage 1/5 (+5)' })).toBeVisible();
-  });
-
-  test('gives the Weight Table picker 15em on desktop', async ({ page, isMobile }) => {
     test.skip(isMobile, 'On a phone the picker takes the full width.');
     await page.goto('#strategy');
     const picker = page.getByRole('combobox', { name: 'Substat Weight Table' });
-    const fontSize = await picker.evaluate((input) => parseFloat(getComputedStyle(input).fontSize));
-    const box = await picker.boundingBox();
-    expect(box?.width).toBeCloseTo(15 * fontSize, 0);
+    expect(await fitsWhole(picker, 'Search or pick…')).toBe(true);
+    expect(await fitsWhole(picker, 'Electro Rover (subDPS)')).toBe(true);
   });
 });

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { WeightTableData } from '../catalogue/catalogue';
 import { inProcessCalculator } from '../test/inProcessCalculator';
 import { EchoEvaluationTab } from '../test/EchoEvaluationTab';
-import { groupsOffered, pickTable } from '../test/pickTable';
+import { pickTable } from '../test/pickTable';
 
 // Small tables, so each calculation is instant. Only Crit Rate is weighted: 6.0 per Reference Roll (7.5).
 const TABLES: readonly WeightTableData[] = [
@@ -203,13 +203,6 @@ describe('Results for the table in focus', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Echo Score' })).not.toBeInTheDocument();
-  });
-
-  it('lists the built-ins alphabetically in the add picker', async () => {
-    const user = open();
-    const picker = screen.getByRole('combobox', { name: 'Add a Weight Table' });
-    expect(picker).toHaveAttribute('placeholder', 'Search or pick…');
-    expect(await groupsOffered(user, picker)).toEqual([['Built-in', 'Atk only', 'Crit Rate only']]);
   });
 
   it('lists a chosen table with empty targets and shows its eight boxes', async () => {

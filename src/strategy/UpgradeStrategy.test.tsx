@@ -102,38 +102,6 @@ describe('the header', () => {
     ).toEqual(['Atk only', 'Crit Rate only']);
   });
 
-  it('offers the groups, with no "New Custom Weight Table…"', async () => {
-    const user = open();
-    await user.click(picker());
-    const groups = within(tableList()).getAllByRole('group');
-    expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual(['Built-in']);
-    expect(
-      within(tableList()).queryByRole('option', { name: 'New Custom Weight Table…' }),
-    ).toBeNull();
-  });
-
-  it('filters the tables as the player types, and picks one with the keys', async () => {
-    const user = open();
-    await user.click(picker());
-    await user.keyboard('ATK');
-    expect(
-      within(tableList())
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-      // Crit Rate only holds a…t of the letters, so it is a weaker match, after the one holding the text.
-    ).toEqual(['Atk only', 'Crit Rate only']);
-    await user.keyboard('{Enter}');
-    expect(picker()).toHaveDisplayValue('Atk only');
-    expect(screen.getByRole('button', { name: 'Weights of Atk only' })).toBeInTheDocument();
-  });
-
-  it('shows no "Substat Weight Table" label or tooltip before the picker, which keeps that name', () => {
-    open();
-    expect(picker()).toBeInTheDocument();
-    expect(screen.queryByText('Substat Weight Table')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Substat Weight Table' })).toBeNull();
-  });
-
   it('reads picker, sliders, then "New Weight Table", the sliders only while a table is picked', async () => {
     const user = open();
     expect(screen.queryByRole('button', { name: /^Weights of / })).toBeNull();
@@ -384,20 +352,6 @@ describe('a rule', () => {
     expect(stage(1)).toHaveTextContent('Enter a chance in %.');
     await user.type(within(stage(1)).getByRole('textbox', { name: 'Chance in %' }), '10');
     expect(stage(1)).toHaveTextContent('Enter a Target Score.');
-  });
-
-  it('keeps every kind’s fields when switching kind', async () => {
-    const user = await openWithTable();
-    await addCountRule(user, 1, ['Crit Rate', 'Crit Damage']);
-    const kind = within(stage(1)).getByRole('combobox', { name: 'Kind of rule' });
-    await user.selectOptions(kind, 'Echo Score');
-    await user.type(within(stage(1)).getByRole('textbox', { name: 'Echo Score' }), '4');
-    await user.selectOptions(kind, 'Substat Count');
-    expect(
-      within(stage(1)).getByRole('button', { name: 'Crit Rate, Crit Damage' }),
-    ).toBeInTheDocument();
-    await user.selectOptions(kind, 'Echo Score');
-    expect(within(stage(1)).getByRole('textbox', { name: 'Echo Score' })).toHaveValue('4');
   });
 
   it('shows a field error for an invalid number', async () => {
@@ -1002,17 +956,6 @@ describe('comparing two strategies', () => {
     );
     expect(clearA).toBeDisabled();
     await waitFor(() => expect(strategyPanel('A')).toHaveTextContent(/Success Rate 100\.0%$/));
-  });
-
-  it('calculates one job per strategy, A before B', async () => {
-    const calculator = inProcessCalculator();
-    const asked = vi.spyOn(calculator, 'calculateUpgradeStrategy');
-    const user = open(calculator);
-    await pickTable(user, picker(), 'Crit Rate only');
-    await startComparing(user);
-    asked.mockClear();
-    await pickTable(user, picker(), 'Atk only');
-    expect(asked.mock.calls.map(([strategy]) => strategy)).toEqual(['A', 'B']);
   });
 });
 

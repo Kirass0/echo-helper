@@ -22,7 +22,7 @@ describe('an Upgrade Strategy job', () => {
     expect(result.costPerSuccessfulEcho?.echoes).toBeCloseTo(13, 9);
   });
 
-  it('rebuilds no finishing tables for threshold and rule edits on an unchanged table', () => {
+  it('rebuilds no finishing tables for threshold and rule edits, or a rename, on unchanged weights', () => {
     const jobs = createUpgradeStrategyJobs();
     jobs.run({ strategy: chanceAtSecondStage(10, 5), table: critRate });
     const built = jobs.built.finishingTables;
@@ -30,6 +30,7 @@ describe('an Upgrade Strategy job', () => {
 
     jobs.run({ strategy: chanceAtSecondStage(25, 5), table: critRate });
     jobs.run({ strategy: chanceAtSecondStage(25, 7.5), table: critRate });
+    jobs.run({ strategy: chanceAtSecondStage(25, 7.5), table: { ...critRate, name: 'Renamed' } });
     expect(jobs.built.finishingTables).toBe(built);
   });
 

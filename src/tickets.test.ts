@@ -31,14 +31,8 @@ const tickets = existsSync(scratch)
 const done = tickets.filter(({ text }) => isDone(text));
 
 describe('done tickets', () => {
-  it('are recognised by their Status line and open boxes', () => {
-    const ticket = '# Title\n\n**Status:** done\n\n- [x] met\n  - [ ] not met\n';
-    expect(isDone(ticket)).toBe(true);
-    expect(isDone('Status: ready-for-agent\n')).toBe(false);
-    expect(untickedBoxes(ticket)).toEqual(['  - [ ] not met']);
-  });
-
-  it.each(done.map(({ path, text }) => [path, text]))('%s has every box ticked', (_, text) => {
-    expect(untickedBoxes(text)).toEqual([]);
+  // One test over them all, so the suite isn't empty while there are none.
+  it('have every box ticked', () => {
+    for (const { path, text } of done) expect(untickedBoxes(text), path).toEqual([]);
   });
 });

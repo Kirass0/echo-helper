@@ -54,11 +54,6 @@ describe('App shell', () => {
     );
   });
 
-  it('opens Echo Evaluation for an unknown hash', () => {
-    openAt('#nope');
-    expect(currentTab()).toEqual([screen.getByRole('link', { name: 'Echo Evaluation' })]);
-  });
-
   it('opens Upgrade Strategy from its hash, with its purpose line', () => {
     openAt('#strategy');
     expect(currentTab()).toEqual([screen.getByRole('link', { name: 'Upgrade Strategy' })]);

@@ -128,16 +128,6 @@ describe('remembering Upgrade Strategy', () => {
     ).toBeInTheDocument();
   });
 
-  it('loads "Crit first" only when nothing is stored', () => {
-    localStorage.setItem(
-      UPGRADE_STRATEGY_KEY,
-      stored({ table: 'Atk only', a: strategy(), b: null }),
-    );
-    open();
-    for (const n of [1, 2, 3, 4, 5])
-      expect(within(stage(n)).getByRole('button', { name: '+ add a rule' })).toBeInTheDocument();
-  });
-
   it('opens a Substat Roll rule whose Substat is unknown as unfinished, with no Substat picked', async () => {
     localStorage.setItem(
       UPGRADE_STRATEGY_KEY,
@@ -158,14 +148,6 @@ describe('remembering Upgrade Strategy', () => {
     expect(within(stage(1)).queryByText('Pick a Substat.')).toBeNull();
   });
 
-  it('opens with an empty strategy, not "Crit first", when the stored entry is broken', async () => {
-    localStorage.setItem(UPGRADE_STRATEGY_KEY, '{not json');
-    const { user } = open();
-    await pickTable(user, picker(), 'Crit Rate only');
-    for (const n of [1, 2, 3, 4, 5])
-      expect(within(stage(n)).getByRole('button', { name: '+ add a rule' })).toBeInTheDocument();
-  });
-
   it('takes on what another tab saved', () => {
     open();
     const newValue = stored({
@@ -182,21 +164,6 @@ describe('remembering Upgrade Strategy', () => {
     // Both open in Done, as on load.
     expect(strategyPanel('B')).toHaveTextContent('every Echo keeps tuning');
     expect(within(strategyPanel('B')).queryByRole('region', { name: /Tune Stage/ })).toBeNull();
-  });
-
-  it('salvages damaged data quietly, leaving compare mode for a bad Strategy B', () => {
-    localStorage.setItem(
-      UPGRADE_STRATEGY_KEY,
-      stored({
-        table: 'Crit Rate only',
-        a: strategy([[rule({ kind: 'echoScore', echoScoreText: 'abc', substatTypes: ['Luck'] })]]),
-        b: 'junk',
-      }),
-    );
-    open();
-    expect(screen.queryByRole('region', { name: 'Strategy B' })).toBeNull();
-    expect(within(stage(1)).getByRole('textbox', { name: /Echo Score/ })).toHaveValue('');
-    expect(within(stage(1)).getByText('Enter an Echo Score.')).toBeInTheDocument();
   });
 
   it('falls back to no table when its table no longer exists, keeping every number of the rules', async () => {

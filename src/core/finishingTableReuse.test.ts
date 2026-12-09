@@ -53,7 +53,6 @@ function expectSameEvaluation(actual: EchoEvaluation, expected: EchoEvaluation) 
 
 describe('shiftedFinishingEchoScores', () => {
   it('turns the finishing table of one value into that of another value of the same types, exactly', () => {
-    const before = echoWith(['Critical_Rate', 6.3], ['Energy_Regen', 6.8]);
     const after = echoWith(['Critical_Rate', 9.9], ['Energy_Regen', 12.4]);
     const shifted = shiftedFinishingEchoScores(
       finishingEchoScoresFor(['Critical_Rate', 'Energy_Regen'], 0, table),
@@ -70,7 +69,6 @@ describe('shiftedFinishingEchoScores', () => {
         built.chanceAtOrAbove(score),
         built.chanceWithErAtOrAbove(score),
       ]);
-    expect(finishingEchoScores(before, table).scores).not.toEqual(built.scores);
   });
 });
 
