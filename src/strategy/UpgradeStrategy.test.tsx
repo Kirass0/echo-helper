@@ -6,6 +6,7 @@ import type { Calculator } from '../calculation/newestInputWins';
 import type { WeightTableData } from '../catalogue/catalogue';
 import { inProcessCalculator } from '../test/inProcessCalculator';
 import { atPhoneWidth } from '../test/phoneWidth';
+import { pickTable } from '../test/pickTable';
 
 // Small tables, so each calculation is instant. Only Crit Rate is weighted: 6.0 per Reference Roll (7.5).
 const TABLES: readonly WeightTableData[] = [
@@ -36,6 +37,13 @@ afterEach(() => {
 });
 
 const picker = () => screen.getByRole('combobox', { name: 'Substat Weight Table' });
+const tableList = () => screen.getByRole('listbox', { name: 'Substat Weight Table' });
+/** The picker reads "Search or pick…", as no table is picked. */
+function expectPlaceholder() {
+  expect(picker()).toHaveValue('');
+  expect(picker()).toHaveAttribute('placeholder', 'Search or pick…');
+}
+const newTable = () => screen.getByRole('button', { name: 'New Weight Table' });
 const stage = (n: number) => screen.getByRole('region', { name: `Tune Stage ${n}/5 (+${n * 5})` });
 const results = () => screen.getByRole('region', { name: 'Results' });
 const NO_TABLE = 'Pick a Substat Weight Table above to build an Upgrade Strategy.';
@@ -43,7 +51,7 @@ const NO_TABLE = 'Pick a Substat Weight Table above to build an Upgrade Strategy
 /** Opens Upgrade Strategy with this table and, in place of the first visit's "Crit first", an empty strategy. */
 async function openWithTable(name = 'Crit Rate only') {
   const user = open();
-  await user.selectOptions(picker(), name);
+  await pickTable(user, picker(), name);
   await loadExample(user, 'Keep every Echo');
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Replace' }));
   // Every Echo passes an empty strategy.
@@ -80,20 +88,72 @@ async function pickSubstats(user: User, opener: HTMLElement, substats: string[])
 }
 
 describe('the header', () => {
-  it('reads "Choose a Weight Table…" only until a table is picked, with no way back to none', async () => {
+  it('reads "Search or pick…" only until a table is picked, with no way back to none', async () => {
     const user = open();
-    expect(picker()).toHaveDisplayValue('Choose a Weight Table…');
-    await user.selectOptions(picker(), 'Atk only');
+    expectPlaceholder();
+    await pickTable(user, picker(), 'Atk only');
     expect(picker()).toHaveDisplayValue('Atk only');
-    expect(within(picker()).queryByRole('option', { name: 'Choose a Weight Table…' })).toBeNull();
+    await user.click(picker());
+    // Only the tables are offered: no option puts the picker back to no table.
+    expect(
+      within(tableList())
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Atk only', 'Crit Rate only']);
   });
 
-  it('offers the two groups, then "New Custom Weight Table…"', () => {
+  it('offers the groups, with no "New Custom Weight Table…"', async () => {
+    const user = open();
+    await user.click(picker());
+    const groups = within(tableList()).getAllByRole('group');
+    expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual(['Built-in']);
+    expect(
+      within(tableList()).queryByRole('option', { name: 'New Custom Weight Table…' }),
+    ).toBeNull();
+  });
+
+  it('filters the tables as the player types, and picks one with the keys', async () => {
+    const user = open();
+    await user.click(picker());
+    await user.keyboard('ATK');
+    expect(
+      within(tableList())
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+      // Crit Rate only holds a…t of the letters, so it is a weaker match, after the one holding the text.
+    ).toEqual(['Atk only', 'Crit Rate only']);
+    await user.keyboard('{Enter}');
+    expect(picker()).toHaveDisplayValue('Atk only');
+    expect(screen.getByRole('button', { name: 'Weights of Atk only' })).toBeInTheDocument();
+  });
+
+  it('shows no "Substat Weight Table" label or tooltip before the picker, which keeps that name', () => {
     open();
-    const groups = within(picker()).getAllByRole('group');
-    expect(groups.map((group) => group.getAttribute('label'))).toEqual(['Built-in']);
-    const options = within(picker()).getAllByRole('option');
-    expect(options.at(-1)).toHaveTextContent('New Custom Weight Table…');
+    expect(picker()).toBeInTheDocument();
+    expect(screen.queryByText('Substat Weight Table')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Substat Weight Table' })).toBeNull();
+  });
+
+  it('reads picker, sliders, then "New Weight Table", the sliders only while a table is picked', async () => {
+    const user = open();
+    expect(screen.queryByRole('button', { name: /^Weights of / })).toBeNull();
+    expect(picker().compareDocumentPosition(newTable())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    await pickTable(user, picker(), 'Atk only');
+    const sliders = screen.getByRole('button', { name: 'Weights of Atk only' });
+    expect(picker().compareDocumentPosition(sliders)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(sliders.compareDocumentPosition(newTable())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('opens the "New Custom Weight Table" dialog from "New Weight Table", and takes focus back when it is cancelled', async () => {
+    const user = await openWithTable('Atk only');
+    await user.click(newTable());
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('heading')).toHaveTextContent(/^New Custom Weight Table$/);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(picker()).toHaveDisplayValue('Atk only');
+    expect(newTable()).toHaveFocus();
   });
 
   it('opens the weights of the picked table from the sliders beside the picker', async () => {
@@ -102,19 +162,21 @@ describe('the header', () => {
     expect(within(screen.getByRole('dialog')).getByRole('heading')).toHaveTextContent('Atk only');
   });
 
-  it('makes a new Custom table saved from the picker the strategy’s table', async () => {
+  it('makes a new Custom table the strategy’s table, and takes focus back when the dialog closes', async () => {
     const user = open();
-    await user.selectOptions(picker(), 'New Custom Weight Table…');
+    await user.click(newTable());
     const dialog = screen.getByRole('dialog');
     await user.clear(within(dialog).getByRole('textbox', { name: 'Name' }));
     await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Mine');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await user.keyboard('{Escape}');
     expect(picker()).toHaveDisplayValue('Mine');
+    expect(newTable()).toHaveFocus();
+    await user.click(picker());
     expect(
-      within(picker())
+      within(tableList())
         .getAllByRole('group')
-        .map((g) => g.getAttribute('label')),
+        .map((g) => g.getAttribute('aria-label')),
     ).toEqual(['Custom', 'Built-in']);
   });
 });
@@ -137,10 +199,7 @@ describe('a renamed Custom table', () => {
   it('stays the strategy’s table when renamed on Echo Evaluation', async () => {
     const user = open();
     goTo('#evaluation');
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Add a Weight Table' }),
-      'New Custom Weight Table…',
-    );
+    await user.click(newTable());
     await saveCustomTable(user, 'Mine');
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Weights of Mine' }));
@@ -151,11 +210,11 @@ describe('a renamed Custom table', () => {
 
   it('stays listed on Echo Evaluation when renamed on Upgrade Strategy', async () => {
     const user = open();
-    await user.selectOptions(picker(), 'New Custom Weight Table…');
+    await user.click(newTable());
     await saveCustomTable(user, 'Mine');
     await user.keyboard('{Escape}');
     goTo('#evaluation');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Add a Weight Table' }), 'Mine');
+    await pickTable(user, screen.getByRole('combobox', { name: 'Add a Weight Table' }), 'Mine');
     goTo('#strategy');
     await user.click(screen.getByRole('button', { name: 'Weights of Mine' }));
     await rename(user, 'Ours');
@@ -179,7 +238,7 @@ describe('with no Weight Table', () => {
 
   it('keeps the strategy underneath while its table is gone', async () => {
     const user = open();
-    await user.selectOptions(picker(), 'New Custom Weight Table…');
+    await user.click(newTable());
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
     await addCountRule(user, 3, ['Crit Rate']);
     await user.click(screen.getByRole('button', { name: /^Weights of / }));
@@ -187,8 +246,8 @@ describe('with no Weight Table', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     expect(screen.getByText(NO_TABLE)).toBeInTheDocument();
-    expect(picker()).toHaveDisplayValue('Choose a Weight Table…');
-    await user.selectOptions(picker(), 'Atk only');
+    expectPlaceholder();
+    await pickTable(user, picker(), 'Atk only');
     expect(within(stage(3)).getByRole('button', { name: 'Crit Rate' })).toBeInTheDocument();
   });
 
@@ -201,17 +260,14 @@ describe('with no Weight Table', () => {
       <App buildDate="2026-11-20T09:30:00.000Z" calculator={calculator} builtInTables={TABLES} />,
     );
     expect(asked).not.toHaveBeenCalled();
-    await user.selectOptions(picker(), 'Atk only');
+    await pickTable(user, picker(), 'Atk only');
     expect(asked).toHaveBeenCalledTimes(1);
   });
 
   it('picks the table added on Echo Evaluation', async () => {
     const user = open();
     goTo('#evaluation');
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Add a Weight Table' }),
-      'Atk only',
-    );
+    await pickTable(user, screen.getByRole('combobox', { name: 'Add a Weight Table' }), 'Atk only');
     goTo('#strategy');
     expect(picker()).toHaveDisplayValue('Atk only');
     expect(screen.queryByText(NO_TABLE)).toBeNull();
@@ -220,10 +276,7 @@ describe('with no Weight Table', () => {
   it('keeps its own table when Echo Evaluation adds another', async () => {
     const user = await openWithTable('Crit Rate only');
     goTo('#evaluation');
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Add a Weight Table' }),
-      'Atk only',
-    );
+    await pickTable(user, screen.getByRole('combobox', { name: 'Add a Weight Table' }), 'Atk only');
     goTo('#strategy');
     expect(picker()).toHaveDisplayValue('Crit Rate only');
   });
@@ -488,8 +541,8 @@ describe('the results', () => {
 describe('the first visit', () => {
   it('holds "Crit first" with no Weight Table', async () => {
     const user = open();
-    expect(picker()).toHaveDisplayValue('Choose a Weight Table…');
-    await user.selectOptions(picker(), 'Crit Rate only');
+    expectPlaceholder();
+    await pickTable(user, picker(), 'Crit Rate only');
     expect(within(stage(2)).getByRole('combobox', { name: 'How many' })).toHaveDisplayValue('1');
     expect(within(stage(4)).getByRole('combobox', { name: 'How many' })).toHaveDisplayValue('2');
     for (const n of [2, 4])
@@ -553,7 +606,7 @@ describe('the example strategies', () => {
 
   it('ask before replacing a strategy with rules, and Cancel keeps it', async () => {
     const user = open();
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     await loadExample(user, 'Keep every Echo');
     const dialog = screen.getByRole('dialog', { name: replaceMessage('Keep every Echo') });
     expect(
@@ -594,7 +647,7 @@ describe('the example strategies', () => {
     const user = await openWithTable('Crit Rate only');
     await loadExample(user, 'Double crit, or one great crit roll');
     await waitFor(() => expect(echoScoreField(5)).toHaveValue('6.5'));
-    await user.selectOptions(picker(), 'Atk only');
+    await pickTable(user, picker(), 'Atk only');
     expect(echoScoreField(5)).toHaveValue('6.5');
 
     await replaceWith(user, 'Double crit, or one great crit roll');
@@ -606,7 +659,7 @@ describe('the example strategies', () => {
     const { calculator, release } = holdingTopScores();
     const asked = vi.spyOn(calculator, 'calculateUpgradeStrategy');
     const user = open(calculator);
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     await within(results()).findByText(/%$/);
     const before = asked.mock.calls.length;
     await replaceWith(user, 'Double crit, or one great crit roll');
@@ -626,7 +679,7 @@ describe('the example strategies', () => {
   it('are worked out for a table chosen while pending, superseding the pending one', async () => {
     const { calculator, release } = holdingTopScores();
     const user = open(calculator);
-    await user.selectOptions(picker(), 'Atk only');
+    await pickTable(user, picker(), 'Atk only');
     await replaceWith(user, 'Double crit, or one great crit roll');
     release();
     await waitFor(() => expect(echoScoreField(5)).not.toHaveValue(''));
@@ -634,7 +687,7 @@ describe('the example strategies', () => {
     expect(forAtkOnly).not.toBe('6.5');
 
     await replaceWith(user, 'Double crit, or one great crit roll');
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     release();
     await waitFor(() => expect(echoScoreField(5)).toHaveValue('6.5'));
   });
@@ -642,7 +695,7 @@ describe('the example strategies', () => {
   it('are superseded by a newer example loaded while pending', async () => {
     const { calculator, release } = holdingTopScores();
     const user = open(calculator);
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     await replaceWith(user, 'Double crit, or one great crit roll');
     await replaceWith(user, 'Chance to reach a Top 5% Echo');
     release();
@@ -667,7 +720,7 @@ describe('clearing the strategy', () => {
     const user = open();
     // "Crit first" has rules, but with no table there is no strategy to clear.
     expect(screen.queryByRole('button', { name: /^Clear all rules/ })).toBeNull();
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     expect(clearButton()).toBeEnabled();
     expect(clearButton()).toHaveTextContent(/^Clear all rules$/);
     await replaceWith(user, 'Keep every Echo');
@@ -733,7 +786,7 @@ async function addCountRuleToB(user: User, n: number, substats: string[]) {
 describe('comparing two strategies', () => {
   it('turns the current strategy into Strategy A and adds an empty Strategy B beside it, at most two', async () => {
     const user = open();
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     await within(results()).findByText(/%$/);
     await startComparing(user);
 
@@ -868,7 +921,7 @@ describe('comparing two strategies', () => {
   it('works out Top x% thresholds for examples pending in both strategies at once', async () => {
     const { calculator, release } = holdingTopScores();
     const user = open(calculator);
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     await startComparing(user);
     await user.click(within(strategyPanel('A')).getByRole('button', { name: 'Edit' }));
     await user.selectOptions(
@@ -955,10 +1008,10 @@ describe('comparing two strategies', () => {
     const calculator = inProcessCalculator();
     const asked = vi.spyOn(calculator, 'calculateUpgradeStrategy');
     const user = open(calculator);
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     await startComparing(user);
     asked.mockClear();
-    await user.selectOptions(picker(), 'Atk only');
+    await pickTable(user, picker(), 'Atk only');
     expect(asked.mock.calls.map(([strategy]) => strategy)).toEqual(['A', 'B']);
   });
 });

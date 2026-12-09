@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { pickTable } from './pickTable';
 
 test.describe('Echo Evaluation', () => {
   test('enters an Echo, picks a table and sees a Target Chance', async ({ page }) => {
@@ -15,7 +16,7 @@ test.describe('Echo Evaluation', () => {
     await page.getByRole('button', { name: '16.2%' }).click();
     await expect(page.getByText('Tune Stage 2/5 (+10)')).toBeVisible();
 
-    await page.getByRole('combobox', { name: 'Add a Weight Table' }).selectOption('Mornye');
+    await pickTable(page.getByRole('combobox', { name: 'Add a Weight Table' }), 'Mornye');
     await expect(page.getByRole('heading', { name: 'Mornye' })).toBeVisible();
     const targetChance = page.getByRole('group', { name: 'Target Chance', exact: true });
     await expect(targetChance).toContainText('Set a Target Score below');
@@ -43,9 +44,9 @@ test.describe('Echo Evaluation', () => {
     await page.getByRole('button', { name: '8.1%' }).click();
 
     const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
-    await add.selectOption('Mornye');
-    await add.selectOption('Jinhsi');
-    await add.selectOption('Cartethyia');
+    await pickTable(add, 'Mornye');
+    await pickTable(add, 'Jinhsi');
+    await pickTable(add, 'Cartethyia');
     const rows = phone
       ? page.getByRole('list', { name: 'Substat Weight Tables' }).getByRole('listitem')
       : page.getByRole('table').getByRole('row');
@@ -65,7 +66,7 @@ test.describe('Echo Evaluation', () => {
           ...tab.querySelectorAll('section[aria-label="Results"] [role="group"]'),
           ...tab.querySelectorAll('svg[role="img"][aria-label^="Echo distribution"]'),
           ...tab.querySelectorAll(
-            'table tr, table th, ul[aria-labelledby="weight-tables-heading"] > li, ul[aria-labelledby="weight-tables-heading"] [role="group"], select[aria-label="Add a Weight Table"]',
+            'table tr, table th, ul[aria-labelledby="weight-tables-heading"] > li, ul[aria-labelledby="weight-tables-heading"] [role="group"], input[aria-label="Add a Weight Table"]',
           ),
         ].map((element) => {
           // In page coordinates: clicking a row may scroll it into view.
@@ -83,9 +84,10 @@ test.describe('Echo Evaluation', () => {
     await expect(page.getByRole('heading', { name: 'Mornye' })).toBeVisible();
     expect(await layout()).toEqual(before);
 
-    await page
-      .getByRole('combobox', { name: 'Swap Jinhsi for another Weight Table' })
-      .selectOption('Qingxiao');
+    await pickTable(
+      page.getByRole('combobox', { name: 'Swap Jinhsi for another Weight Table' }),
+      'Qingxiao',
+    );
     await expect(row(2).getByRole('combobox')).toHaveValue('Qingxiao');
     expect(await layout()).toEqual(before);
 
@@ -106,9 +108,9 @@ test.describe('Echo Evaluation', () => {
     await page.getByRole('button', { name: 'Crit Rate', exact: true }).click();
     await page.getByRole('button', { name: '8.1%' }).click();
     const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
-    await add.selectOption('Mornye');
+    await pickTable(add, 'Mornye');
     await page.getByRole('textbox', { name: 'Target Score for Mornye', exact: true }).fill('20');
-    await add.selectOption('Jinhsi');
+    await pickTable(add, 'Jinhsi');
     await page.getByRole('textbox', { name: 'ER Target Score for Jinhsi', exact: true }).fill('5');
     // Reload only once the last edit is remembered.
     await expect
@@ -158,7 +160,7 @@ test.describe('Echo Evaluation', () => {
       await page.keyboard.press('Enter');
     };
     await addSubstat('Crit Rate');
-    await page.getByRole('combobox', { name: 'Add a Weight Table' }).selectOption('Mornye');
+    await pickTable(page.getByRole('combobox', { name: 'Add a Weight Table' }), 'Mornye');
     const boxes = page.getByRole('region', { name: 'Results' }).getByRole('group');
     await expect(boxes.first()).toContainText('Set a Target Score below');
 
@@ -237,5 +239,63 @@ test.describe('Echo Evaluation', () => {
       Math.min(space, numbers.spaceBelow[i] ?? Infinity, verdicts.spaceBelow[i] ?? Infinity),
     );
     expect(tightest.filter((space) => space > 1)).toEqual([]);
+  });
+
+  test('filters the add picker as the player types, and adds from what is left', async ({
+    page,
+  }) => {
+    await page.goto('#evaluation');
+    const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
+    await pickTable(add, 'Mornye');
+    await add.click();
+    const list = page.getByRole('listbox', { name: 'Add a Weight Table' });
+    // Mornye is listed, so the add picker no longer offers it.
+    await expect(list.getByRole('option', { name: 'Jinhsi', exact: true })).toBeVisible();
+    await expect(list.getByRole('option', { name: 'Mornye', exact: true })).toHaveCount(0);
+    await page.keyboard.type('subdps');
+    await expect(list.getByRole('option', { name: 'Jinhsi', exact: true })).toHaveCount(0);
+    const options = list.getByRole('option');
+    await expect(options.first()).toBeVisible();
+    // The tables holding "subdps" come first; names holding only some of its letters in order may follow.
+    const shown = await options.allTextContents();
+    const holding = shown.filter((name) => /\(subDPS\)/.test(name));
+    expect(holding.length).toBeGreaterThan(1);
+    expect(shown.slice(0, holding.length)).toEqual(holding);
+    await list.getByRole('option', { name: 'Electro Rover (subDPS)' }).click();
+    await expect(list).toBeHidden();
+    await expect(add).toHaveValue('');
+    await expect(add).toHaveAttribute('placeholder', 'Search or pick…');
+    await expect(page.getByRole('heading', { name: 'Electro Rover (subDPS)' })).toBeVisible();
+  });
+
+  test('gives the add picker 15em on desktop', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'On a phone the add picker takes the full width.');
+    await page.goto('#evaluation');
+    const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
+    const fontSize = await add.evaluate((input) => parseFloat(getComputedStyle(input).fontSize));
+    const box = await add.boundingBox();
+    expect(box?.width).toBeCloseTo(15 * fontSize, 0);
+  });
+
+  test("fits the add picker's prompt text and the longest Built-in name whole beside the magnifier on desktop", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'On a phone the add picker takes the full width.');
+    await page.goto('#evaluation');
+    const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
+    // Puts the text in as the value for a moment: it fits if the box doesn't overflow.
+    const fits = (text: string) =>
+      add.evaluate((input: HTMLInputElement, value) => {
+        input.value = value;
+        const whole = input.scrollWidth <= input.clientWidth;
+        input.value = '';
+        return whole;
+      }, text);
+    await expect(add).toHaveAttribute('placeholder', 'Search or pick…');
+    expect(await fits('Search or pick…')).toBe(true);
+    expect(await fits('Electro Rover (subDPS)')).toBe(true);
+    await pickTable(add, 'Mornye');
+    await expect(add).toHaveAttribute('placeholder', 'Search or pick…');
   });
 });

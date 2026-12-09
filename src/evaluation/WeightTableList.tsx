@@ -10,13 +10,14 @@ import type { WeightTableData } from '../catalogue/catalogue';
 import type { EchoEvaluationResult } from '../calculation/protocol';
 import { CalculationStatus, fadedWhen, type CalculationState } from '../ui/CalculationStatus';
 import { IconButton } from '../ui/IconButton';
-import { FittedSelect } from '../ui/FittedSelect';
 import { CrossIcon, SlidersIcon } from '../ui/icons';
 import { formatChance, formatEchoScore } from './format';
 import { INVALID_NUMBER_MESSAGE, parseNonNegativeNumber } from '../ui/nonNegativeNumber';
 import { Term } from '../ui/Term';
 import { usePhoneLayout } from '../ui/usePhoneLayout';
-import { CustomTag, NEW_TABLE, TableOptions } from './TableOptions';
+import { WeightTableCombobox, type WeightTableComboboxHandle } from '../ui/WeightTableCombobox';
+import buttons from '../ui/buttons.module.css';
+import { CustomTag } from './CustomTag';
 import { TERM_TOOLTIPS } from './termTooltips';
 import styles from './WeightTableList.module.css';
 
@@ -48,7 +49,7 @@ export interface WeightTableListProps {
   onTargetsChange(name: string, targets: TargetTexts): void;
   /** Opens the weights dialog on a listed table. */
   onOpenWeights(name: string): void;
-  /** Opens the weights dialog on a new blank table: "New Custom Weight Table…". */
+  /** Opens the weights dialog on a new blank table: the "New Weight Table" button. */
   onNewTable(): void;
   /** Whether the weights dialog is open: when it closes with its opener gone, the list places focus. */
   weightsDialogOpen: boolean;
@@ -73,17 +74,18 @@ export function WeightTableList({
 }: WeightTableListProps) {
   const listedNames = new Set(rows.map((row) => row.name));
   const customNames = new Set(customTables.map((table) => table.name));
-  /** A picker's groups, keeping only the tables `offered`. */
-  const options = (offered: (table: WeightTableData) => boolean) => (
-    <TableOptions custom={customTables.filter(offered)} builtIn={builtInTables.filter(offered)} />
-  );
+  /** A picker's tables, keeping only those `kept`. */
+  const offered = (kept: (table: WeightTableData) => boolean): OfferedTables => ({
+    custom: customTables.filter(kept),
+    builtIn: builtInTables.filter(kept),
+  });
 
   const phone = usePhoneLayout();
   /** The list, holding its rows or cards: they alone have sliders and × buttons. */
   const listRef = useRef<HTMLElement>(null);
 
   // A row's × moves focus to the next row's ×, or to the add picker (spec §15), once the row is gone.
-  const addRef = useRef<HTMLSelectElement>(null);
+  const addRef = useRef<WeightTableComboboxHandle>(null);
   const focusAfterRemoving = useRef<number | null>(null);
   useLayoutEffect(() => {
     const index = focusAfterRemoving.current;
@@ -96,7 +98,7 @@ export function WeightTableList({
   // The weights dialog gives focus back to its opener. When that is gone with its row (the table deleted, here or in
   // another tab), focus goes to the sliders of the row taking its place, or of the row above if it was last, else to
   // the add picker: as a row's × does (spec §15).
-  /** The index of the row whose sliders opened the dialog; null when the add picker did. */
+  /** The index of the row whose sliders opened the dialog; null when the "New Weight Table" button did. */
   const dialogOpenedFrom = useRef<number | null>(null);
   const dialogWasOpen = useRef(weightsDialogOpen);
   useLayoutEffect(() => {
@@ -115,7 +117,7 @@ export function WeightTableList({
     row,
     isFocused: row.name === focused,
     isCustom: customNames.has(row.name),
-    options: options((table) => table.name === row.name || !listedNames.has(table.name)),
+    offered: offered((table) => table.name === row.name || !listedNames.has(table.name)),
     onFocus: () => onFocus(row.name),
     onSwap: (name) => onSwap(index, name),
     onRemove: () => {
@@ -205,24 +207,27 @@ export function WeightTableList({
             ))}
           </ul>
         ))}
-      <select
-        ref={addRef}
-        className={styles.add}
-        aria-label="Add a Weight Table"
-        value=""
-        onChange={(event) => {
-          if (event.target.value === NEW_TABLE) {
+      {/* The button sits right of the add picker; on a phone it drops below it when there is no room. */}
+      <div className={styles.addRow}>
+        <WeightTableCombobox
+          ref={addRef}
+          {...offered((table) => !listedNames.has(table.name))}
+          value={null}
+          label="Add a Weight Table"
+          className={styles.add}
+          onPick={onAdd}
+        />
+        <button
+          type="button"
+          className={buttons.button}
+          onClick={() => {
             dialogOpenedFrom.current = null;
             onNewTable();
-          } else onAdd(event.target.value);
-        }}
-      >
-        <option value="" disabled>
-          {rows.length ? 'Add another Weight Table…' : 'Choose a Weight Table…'}
-        </option>
-        {options((table) => !listedNames.has(table.name))}
-        <option value={NEW_TABLE}>New Custom Weight Table…</option>
-      </select>
+          }}
+        >
+          New Weight Table
+        </button>
+      </div>
     </section>
   );
 }
@@ -234,15 +239,22 @@ const TwoLines = ({ first, second }: { first: string; second: string }) => (
   </>
 );
 
-// Clicking a row's controls never changes focus; clicking anywhere else in the row does.
+// Clicking a row's controls, its picker's list among them, never changes focus; clicking anywhere else in the row does.
 const isControl = (target: EventTarget) =>
-  target instanceof Element && target.closest('button, input, select, a, label') !== null;
+  target instanceof Element &&
+  target.closest('button, input, select, a, label, [role="listbox"]') !== null;
+
+/** The Custom and Built-in tables a row's swap picker offers. */
+interface OfferedTables {
+  readonly custom: readonly WeightTableData[];
+  readonly builtIn: readonly WeightTableData[];
+}
 
 interface RowProps {
   row: ListedRow;
   isFocused: boolean;
   isCustom: boolean;
-  options: ReactNode;
+  offered: OfferedTables;
   onFocus(): void;
   onSwap(name: string): void;
   onRemove(): void;
@@ -258,7 +270,7 @@ function useRowParts({
   row,
   isFocused,
   isCustom,
-  options,
+  offered,
   onFocus,
   onSwap,
   onRemove,
@@ -278,18 +290,18 @@ function useRowParts({
     errorId,
     error: targetInvalid || erTargetInvalid ? INVALID_NUMBER_MESSAGE : '',
     /** The table's picker, its Custom tag after it. */
-    picker: (fitClassName?: string) => (
+    picker: (className?: string) => (
       <>
-        <FittedSelect
-          shown={name}
-          fitClassName={fitClassName}
-          title={name}
-          aria-label={`Swap ${name} for another Weight Table`}
+        <WeightTableCombobox
+          custom={offered.custom}
+          builtIn={offered.builtIn}
           value={name}
-          onChange={(event) => onSwap(event.target.value)}
-        >
-          {options}
-        </FittedSelect>
+          placeholder={name}
+          label={`Swap ${name} for another Weight Table`}
+          title={name}
+          className={className}
+          onPick={onSwap}
+        />
         {isCustom && <CustomTag />}
       </>
     ),
@@ -355,7 +367,7 @@ function Row(props: RowProps) {
   return (
     <tr className={parts.isFocused ? styles.focused : undefined} {...parts.focusProps}>
       <td>
-        <div className={styles.nameCell}>{parts.picker(styles.pickerFit)}</div>
+        <div className={styles.nameCell}>{parts.picker(styles.picker)}</div>
       </td>
       <td className={styles.targetCell}>
         {parts.targetInput}

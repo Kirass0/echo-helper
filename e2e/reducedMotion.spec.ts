@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickTable } from './pickTable';
 
 // A player who asks for reduced motion (spec §15, "Reduced motion").
 test.use({ reducedMotion: 'reduce' });
@@ -28,7 +29,7 @@ async function scrollEnded(page: Page) {
 
 async function openStrategy(page: Page) {
   await page.goto('#strategy');
-  await page.getByRole('combobox', { name: 'Substat Weight Table' }).selectOption('Mornye');
+  await pickTable(page.getByRole('combobox', { name: 'Substat Weight Table' }), 'Mornye');
   await expect(
     page
       .getByRole('region', { name: 'Results' })
@@ -65,7 +66,7 @@ test.describe('Reduced motion', () => {
 
   test('nothing moves on Echo Evaluation', async ({ page }) => {
     await page.goto('#evaluation');
-    await page.getByRole('combobox', { name: 'Add a Weight Table' }).selectOption('Mornye');
+    await pickTable(page.getByRole('combobox', { name: 'Add a Weight Table' }), 'Mornye');
     await expect(page.getByRole('group', { name: 'Echo Score', exact: true })).toContainText(
       '0.00',
     );

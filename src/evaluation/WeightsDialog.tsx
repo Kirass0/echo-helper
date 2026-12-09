@@ -10,7 +10,7 @@ import {
 } from '../customTables/tableDraft';
 import { SUBSTAT_DISPLAY_ORDER, SUBSTAT_NAMES } from './substats';
 import { Modal } from '../ui/Modal';
-import { CustomTag } from './TableOptions';
+import { CustomTag } from './CustomTag';
 import buttons from '../ui/buttons.module.css';
 import dialogStyles from '../ui/dialog.module.css';
 import styles from './WeightsDialog.module.css';

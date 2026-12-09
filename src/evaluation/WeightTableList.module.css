@@ -83,8 +83,8 @@
   box-shadow: inset 3px 0 0 var(--acc);
 }
 
-/* A row's picker is as wide as the table it shows, never past the cell. */
-.pickerFit {
+/* A row's picker keeps its 15em, which leaves room beside it for a Custom tag; it shrinks only in a narrower cell. */
+.picker {
   flex: 0 1 auto;
 }
 
@@ -172,9 +172,24 @@
   line-height: 1.2;
 }
 
+/* The add picker keeps its 15em; the button beside it never squeezes it. */
 .add {
-  padding: 4px 8px;
-  max-width: 100%;
+  flex: none;
+}
+
+/* The add picker, then the "New Weight Table" button on the same line; the button wraps below when there is no room. */
+.addRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* On a phone the add picker fills its line, so the button drops below it. */
+@media (max-width: 600px) {
+  .add {
+    flex: 1 1 100%;
+  }
 }
 
 /* The picker takes the room left beside a Custom table's tag. */

@@ -7,6 +7,7 @@ import type { WeightTableData } from '../catalogue/catalogue';
 import { ECHO_EVALUATION_KEY } from '../evaluation/echoEvaluationEntry';
 import { inProcessCalculator } from '../test/inProcessCalculator';
 import { CUSTOM_TABLES_KEY } from './customTablesEntry';
+import { groupsOffered, pickTable } from '../test/pickTable';
 
 const TABLES: readonly WeightTableData[] = [
   { name: 'Crit Rate only', weights: { Critical_Rate: 6 } },
@@ -42,23 +43,16 @@ const rowNames = () =>
     .map((picker) =>
       picker.getAttribute('aria-label')?.replace(/^Swap (.*) for another Weight Table$/, '$1'),
     );
-const customGroup = () =>
-  within(addPicker())
-    .queryAllByRole('group')
-    .find((group) => group.getAttribute('label') === 'Custom');
-const customOptions = () =>
-  customGroup()
-    ? within(customGroup() as HTMLElement)
-        .getAllByRole('option')
-        .map((option) => option.textContent)
-    : [];
+/** The Custom tables the add picker offers. */
+const customOptions = async (user: ReturnType<typeof userEvent.setup>) =>
+  (await groupsOffered(user, addPicker())).find((group) => group[0] === 'Custom')?.slice(1) ?? [];
 const notices = () =>
   within(screen.getByRole('region', { name: 'Notices' }))
     .queryAllByRole('listitem')
     .map((notice) => notice.textContent);
 
 async function makeTable(user: ReturnType<typeof userEvent.setup>, name: string) {
-  await user.selectOptions(addPicker(), 'New Custom Weight Table…');
+  await user.click(button('New Weight Table'));
   await user.clear(dialog().getByRole('textbox', { name: 'Name' }));
   await user.type(dialog().getByRole('textbox', { name: 'Name' }), name);
   await user.type(dialog().getByRole('textbox', { name: 'Crit Rate' }), '3');
@@ -96,7 +90,7 @@ describe('remembering Custom Weight Tables', () => {
   it('loses a table deleted in another tab silently, as a vanished table', async () => {
     const { user } = open();
     await makeTable(user, 'Mine');
-    await user.selectOptions(addPicker(), 'Atk only');
+    await pickTable(user, addPicker(), 'Atk only');
     expect(rowNames()).toEqual(['Mine', 'Atk only']);
 
     const newValue = stored([]);
@@ -105,7 +99,7 @@ describe('remembering Custom Weight Tables', () => {
       window.dispatchEvent(new StorageEvent('storage', { key: CUSTOM_TABLES_KEY, newValue }));
     });
     expect(rowNames()).toEqual(['Atk only']);
-    expect(customOptions()).toEqual([]);
+    expect(await customOptions(user)).toEqual([]);
     expect(screen.queryByRole('region', { name: 'Notices' })).not.toBeInTheDocument();
   });
 
@@ -128,7 +122,7 @@ describe('remembering Custom Weight Tables', () => {
     async (_, step) => {
       const { user } = open();
       await makeTable(user, 'Mine');
-      await user.selectOptions(addPicker(), 'Atk only');
+      await pickTable(user, addPicker(), 'Atk only');
       await user.click(button('Weights of Mine'));
       await step(user);
 
@@ -145,7 +139,7 @@ describe('remembering Custom Weight Tables', () => {
       await user.click(button('Weights of Atk only'));
       expect(dialog().getByRole('heading')).toHaveTextContent('Atk only');
       await user.keyboard('{Escape}');
-      await user.selectOptions(addPicker(), 'New Custom Weight Table…');
+      await user.click(button('New Weight Table'));
       expect(dialog().getByRole('heading')).toHaveTextContent('New Custom Weight Table');
     },
   );
@@ -166,14 +160,14 @@ describe('remembering Custom Weight Tables', () => {
       );
     }
 
-    it('goes to the built-in; the Custom table and what was remembered become "X (custom)"', () => {
+    it('goes to the built-in; the Custom table and what was remembered become "X (custom)"', async () => {
       storeBeforeTheDeploy();
-      open(TABLES);
+      const { user } = open(TABLES);
       expect(rowNames()).toEqual(['Atk only (custom)']);
       expect(
         screen.getByRole('textbox', { name: 'Target Score for Atk only (custom)' }),
       ).toHaveValue('12');
-      expect(customOptions()).toEqual([]);
+      expect(await customOptions(user)).toEqual([]);
       expect(notices()).toEqual([
         "A new built-in Substat Weight Table is called 'Atk only', so your Custom table was renamed to 'Atk only (custom)'.",
       ]);
@@ -222,7 +216,7 @@ describe('remembering Custom Weight Tables', () => {
       );
       const { user } = open();
       expect(notices()).toEqual(["1 Custom Weight Table couldn't be read and was removed."]);
-      expect(customOptions()).toEqual(['Fine']);
+      expect(await customOptions(user)).toEqual(['Fine']);
 
       await user.click(button('Close notice'));
       expect(screen.queryByRole('region', { name: 'Notices' })).not.toBeInTheDocument();

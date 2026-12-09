@@ -5,6 +5,7 @@ import { App } from '../app/App';
 import type { WeightTableData } from '../catalogue/catalogue';
 import { inProcessCalculator } from '../test/inProcessCalculator';
 import { UPGRADE_STRATEGY_KEY } from './upgradeStrategyEntry';
+import { pickTable } from '../test/pickTable';
 
 const TABLES: readonly WeightTableData[] = [
   { name: 'Crit Rate only', weights: { Critical_Rate: 6 } },
@@ -64,7 +65,7 @@ describe('remembering Upgrade Strategy', () => {
   it('opens as it was left: the table, and the strategy with its unfinished rule', async () => {
     const first = open();
     const { user } = first;
-    await user.selectOptions(picker(), 'Atk only');
+    await pickTable(user, picker(), 'Atk only');
     await addRule(user, 1);
     await user.selectOptions(
       within(stage(1)).getByRole('combobox', { name: 'Kind of rule' }),
@@ -87,7 +88,7 @@ describe('remembering Upgrade Strategy', () => {
   it('remembers Strategy B while comparing, and opens both in Done unless one holds an unfinished rule', async () => {
     const first = open();
     const { user } = first;
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     await user.click(screen.getByRole('button', { name: 'Compare with another strategy' }));
     await user.click(within(panelStage('B', 4)).getByRole('button', { name: '+ add a rule' }));
     first.unmount();
@@ -102,7 +103,7 @@ describe('remembering Upgrade Strategy', () => {
   it('opens a cleared strategy empty', async () => {
     const first = open();
     const { user } = first;
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     await user.click(screen.getByRole('button', { name: 'Clear all rules from your strategy' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Clear' }));
     first.unmount();
@@ -115,7 +116,7 @@ describe('remembering Upgrade Strategy', () => {
   it('forgets Strategy B once comparing stops', async () => {
     const first = open();
     const { user } = first;
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     await user.click(screen.getByRole('button', { name: 'Compare with another strategy' }));
     await user.click(screen.getByRole('button', { name: 'Stop comparing' }));
     first.unmount();
@@ -160,7 +161,7 @@ describe('remembering Upgrade Strategy', () => {
   it('opens with an empty strategy, not "Crit first", when the stored entry is broken', async () => {
     localStorage.setItem(UPGRADE_STRATEGY_KEY, '{not json');
     const { user } = open();
-    await user.selectOptions(picker(), 'Crit Rate only');
+    await pickTable(user, picker(), 'Crit Rate only');
     for (const n of [1, 2, 3, 4, 5])
       expect(within(stage(n)).getByRole('button', { name: '+ add a rule' })).toBeInTheDocument();
   });
@@ -209,8 +210,9 @@ describe('remembering Upgrade Strategy', () => {
     );
     const { user } = open();
     expect(screen.getByText(NO_TABLE)).toBeInTheDocument();
-    expect(picker()).toHaveDisplayValue('Choose a Weight Table…');
-    await user.selectOptions(picker(), 'Atk only');
+    expect(picker()).toHaveValue('');
+    expect(picker()).toHaveAttribute('placeholder', 'Search or pick…');
+    await pickTable(user, picker(), 'Atk only');
     expect(within(stage(1)).getByRole('textbox', { name: /Echo Score/ })).toHaveValue('12.5');
   });
 });

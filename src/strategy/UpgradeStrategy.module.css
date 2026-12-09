@@ -27,32 +27,14 @@
   align-items: center;
 }
 
-/* As the Weight Table list's pickers: as wide as the name shown, not the longest option. */
-.pickerFit {
-  --picker-padding-x: 7px;
-  max-width: 22em;
+/* The Weight Table picker keeps its 15em; the buttons beside it never squeeze it. */
+.picker {
+  flex: none;
 }
 
-/* The sliders sit closer to the picker than the label does. */
-.pickerFit + * {
+/* The sliders sit closer to the picker than the "New Weight Table" button does to them. */
+.sliders {
   margin-left: -4px;
-}
-
-.button {
-  padding: 5px 12px;
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-s);
-  background: var(--panel);
-  cursor: pointer;
-}
-
-.button:hover:not(:disabled) {
-  border-color: var(--acc);
-}
-
-.button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 /* The one strategy's Clear all rules, at the top right of its panel. */
@@ -104,12 +86,13 @@
     justify-content: space-between;
   }
 
-  .head .pickerFit {
+  .head .picker {
     flex: 1;
-    max-width: none;
+    width: auto;
   }
 
-  .button {
+  /* The head's buttons are taller on a phone, easier to tap; `.head` outweighs the plain button style. */
+  .head .headButton {
     padding: 7px 12px;
   }
 }

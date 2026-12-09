@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pickTable } from './pickTable';
 
 /** Whether anything on the page scrolls sideways. */
 const scrollsSideways = (page: Page) =>
@@ -13,7 +14,7 @@ async function box(locator: Locator) {
 /** Upgrade Strategy with Mornye and the first visit's "Crit first", its results in. */
 async function openCritFirst(page: Page) {
   await page.goto('#strategy');
-  await page.getByRole('combobox', { name: 'Substat Weight Table' }).selectOption('Mornye');
+  await pickTable(page.getByRole('combobox', { name: 'Substat Weight Table' }), 'Mornye');
   await expect(
     page
       .getByRole('region', { name: 'Results' })
@@ -87,6 +88,10 @@ test.describe('Upgrade Strategy on a phone', () => {
     const viewport = page.viewportSize();
     if (!viewport) throw new Error('No viewport');
     expect(Math.round(compare.width)).toBe(viewport.width - 24);
+    // The Weight Table picker fills its line up to the sliders beside it.
+    const sliders = await box(page.getByRole('button', { name: 'Weights of Mornye' }));
+    expect(Math.round(table.x)).toBe(12);
+    expect(sliders.x - (table.x + table.width)).toBeLessThan(10);
     expect(Math.round(examples.x + examples.width)).toBe(viewport.width - 12);
     expect(stage.x).toBeGreaterThan(12);
   });

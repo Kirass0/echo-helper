@@ -5,6 +5,7 @@ import type { WeightTableData } from '../catalogue/catalogue';
 import { inProcessCalculator } from '../test/inProcessCalculator';
 import { EchoEvaluationTab } from '../test/EchoEvaluationTab';
 import { atPhoneWidth } from '../test/phoneWidth';
+import { pickTable } from '../test/pickTable';
 
 // Small tables, so each calculation is instant. Crit Rate only weighs Crit Rate 6.0 per Reference Roll (7.5).
 const TABLES: readonly WeightTableData[] = [
@@ -24,10 +25,16 @@ function open() {
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const box = (label: string) => screen.getByRole('group', { name: label });
 const addPicker = () => screen.getByRole('combobox', { name: 'Add a Weight Table' });
-const optionsOf = (picker: HTMLElement) =>
-  within(picker)
+/** What the add picker's open list offers: its options' names, group by group. */
+async function addOptions(user: User) {
+  await user.click(addPicker());
+  const list = screen.getByRole('listbox', { name: 'Add a Weight Table' });
+  const names = within(list)
     .getAllByRole('option')
     .map((option) => option.textContent);
+  await user.keyboard('{Escape}');
+  return names;
+}
 
 const listTable = () => screen.getByRole('table');
 /** The list's rows below the header row. */
@@ -37,6 +44,16 @@ const row = (index: number) => rows()[index] as HTMLElement;
 const echoScoreCell = (index: number) => within(row(index)).getAllByRole('cell')[3] as HTMLElement;
 const rowPicker = (name: string) =>
   screen.getByRole('combobox', { name: `Swap ${name} for another Weight Table` });
+/** The list of a row's open picker. */
+const swapList = (name: string) =>
+  within(screen.getByRole('listbox', { name: `Swap ${name} for another Weight Table` }));
+/** The options a row's open picker shows. */
+const swapOptions = (name: string) =>
+  swapList(name)
+    .getAllByRole('option')
+    .map((option) => option.textContent);
+const swapOption = (name: string, option: string) =>
+  swapList(name).getByRole('option', { name: option });
 const targetBox = (name: string) =>
   screen.getByRole('textbox', { name: `Target Score for ${name}` });
 const erTargetBox = (name: string) =>
@@ -52,7 +69,7 @@ async function addSubstat(user: User, type: string, value: string) {
 }
 
 async function listTables(user: User, ...names: string[]) {
-  for (const name of names) await user.selectOptions(addPicker(), name);
+  for (const name of names) await pickTable(user, addPicker(), name);
 }
 
 describe('Substat Weight Tables list', () => {
@@ -92,15 +109,46 @@ describe('Substat Weight Tables list', () => {
   it('offers only the tables not already listed, with no limit on how many', async () => {
     const user = open();
     await listTables(user, 'Crit Rate only');
-    expect(optionsOf(addPicker())).toEqual([
-      'Add another Weight Table…',
-      'Atk only',
-      'Crit Damage only',
-      'New Custom Weight Table…',
-    ]);
+    expect(await addOptions(user)).toEqual(['Atk only', 'Crit Damage only']);
 
     await listTables(user, 'Atk only', 'Crit Damage only');
     expect(rows()).toHaveLength(3);
+  });
+
+  it('filters the add picker as the player types, ignoring capitals', async () => {
+    const user = open();
+    await user.click(addPicker());
+    await user.keyboard('CRIT');
+    const list = screen.getByRole('listbox', { name: 'Add a Weight Table' });
+    expect(
+      within(list)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Crit Damage only', 'Crit Rate only']);
+  });
+
+  it('reads "Search or pick…" whether or not tables are listed', async () => {
+    const user = open();
+    expect(addPicker()).toHaveAttribute('placeholder', 'Search or pick…');
+    expect(addPicker()).toHaveValue('');
+
+    await listTables(user, 'Crit Rate only');
+    expect(addPicker()).toHaveAttribute('placeholder', 'Search or pick…');
+    expect(addPicker()).toHaveValue('');
+  });
+
+  it('adds a table picked with the arrow keys and Enter to the end of the list', async () => {
+    const user = open();
+    await listTables(user, 'Crit Rate only');
+    await user.click(addPicker());
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    expect(
+      rows().map((r) => within(r).getAllByRole('combobox')[0]?.getAttribute('aria-label')),
+    ).toEqual([
+      'Swap Crit Rate only for another Weight Table',
+      'Swap Crit Damage only for another Weight Table',
+    ]);
+    expect(addPicker()).toHaveValue('');
   });
 
   it('puts an added table in focus, and shows each table’s figures side by side', async () => {
@@ -138,12 +186,12 @@ describe('Substat Weight Tables list', () => {
     await user.type(targetBox('Crit Rate only'), '4');
     await user.type(erTargetBox('Crit Rate only'), '2');
 
-    await user.selectOptions(rowPicker('Crit Rate only'), 'Crit Damage only');
+    await pickTable(user, rowPicker('Crit Rate only'), 'Crit Damage only');
     expect(within(row(0)).getByRole('combobox')).toHaveValue('Crit Damage only');
     expect(targetBox('Crit Damage only')).toHaveValue('');
     expect(focusedRowIndex()).toBe(1);
 
-    await user.selectOptions(rowPicker('Crit Damage only'), 'Crit Rate only');
+    await pickTable(user, rowPicker('Crit Damage only'), 'Crit Rate only');
     expect(targetBox('Crit Rate only')).toHaveValue('4');
     expect(erTargetBox('Crit Rate only')).toHaveValue('2');
     expect(rows()).toHaveLength(2);
@@ -152,7 +200,7 @@ describe('Substat Weight Tables list', () => {
   it('keeps the focused row in focus when its table is swapped', async () => {
     const user = open();
     await listTables(user, 'Crit Rate only', 'Atk only');
-    await user.selectOptions(rowPicker('Atk only'), 'Crit Damage only');
+    await pickTable(user, rowPicker('Atk only'), 'Crit Damage only');
     expect(focusedRowIndex()).toBe(1);
     expect(resultsHeading()).toHaveTextContent('Crit Damage only');
   });
@@ -160,7 +208,39 @@ describe('Substat Weight Tables list', () => {
   it('offers in a row’s picker its own table and those not listed', async () => {
     const user = open();
     await listTables(user, 'Crit Rate only', 'Atk only');
-    expect(optionsOf(rowPicker('Crit Rate only'))).toEqual(['Crit Damage only', 'Crit Rate only']);
+    await user.click(rowPicker('Crit Rate only'));
+    expect(swapOptions('Crit Rate only')).toEqual(['Crit Damage only', 'Crit Rate only']);
+  });
+
+  it('filters a row’s picker as the player types, ignoring capitals', async () => {
+    const user = open();
+    await listTables(user, 'Crit Rate only', 'Atk only');
+    await user.click(rowPicker('Crit Rate only'));
+    await user.keyboard('DAMAGE');
+    // Crit Rate only holds a…e of the letters, so it is a weaker match, after the one holding the text.
+    expect(swapOptions('Crit Rate only')).toEqual(['Crit Damage only', 'Crit Rate only']);
+    await user.keyboard('{Enter}');
+    expect(rowPicker('Crit Damage only')).toHaveValue('Crit Damage only');
+  });
+
+  it('changes nothing when a row’s picker picks its own table', async () => {
+    const user = open();
+    await listTables(user, 'Crit Rate only', 'Atk only');
+    await user.type(targetBox('Crit Rate only'), '4');
+    await pickTable(user, rowPicker('Crit Rate only'), 'Crit Rate only');
+    expect(rowPicker('Crit Rate only')).toHaveValue('Crit Rate only');
+    expect(targetBox('Crit Rate only')).toHaveValue('4');
+    expect(focusedRowIndex()).toBe(1);
+  });
+
+  it('keeps the row in focus while the player clicks or types in another row’s picker', async () => {
+    const user = open();
+    await listTables(user, 'Crit Rate only', 'Atk only');
+    await user.click(rowPicker('Crit Rate only'));
+    await user.keyboard('a');
+    await user.click(swapOption('Crit Rate only', 'Crit Damage only'));
+    expect(focusedRowIndex()).toBe(1);
+    expect(resultsHeading()).toHaveTextContent('Atk only');
   });
 
   it('remembers targets per table while it is unlisted', async () => {
@@ -190,7 +270,8 @@ describe('Substat Weight Tables list', () => {
     expect(
       screen.getByText('Pick a Substat Weight Table for your Resonator below.'),
     ).toBeInTheDocument();
-    expect(optionsOf(addPicker())[0]).toBe('Choose a Weight Table…');
+    expect(addPicker()).toHaveAttribute('placeholder', 'Search or pick…');
+    expect(addPicker()).toHaveFocus();
   });
 
   it('reads Reached or Not reached in the chance columns at 5/5', async () => {
@@ -291,6 +372,40 @@ describe('Weight Table rows by keyboard', () => {
 
     await user.keyboard('{Enter}');
     expect(document.activeElement).toBe(addPicker());
+    // Focus lands there without opening its list over the page.
+    expect(addPicker()).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+describe('the "New Weight Table" button', () => {
+  const newTable = () => button('New Weight Table');
+  const dialog = () => screen.getByRole('dialog');
+
+  it('sits right after the add picker, which offers no "New Custom Weight Table…"', async () => {
+    const user = open();
+    expect(addPicker().compareDocumentPosition(newTable())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(await addOptions(user)).not.toContain('New Custom Weight Table…');
+  });
+
+  it('opens the "New Custom Weight Table" dialog, and takes focus back when it is cancelled', async () => {
+    const user = open();
+    await user.click(newTable());
+    expect(within(dialog()).getByRole('heading')).toHaveTextContent(/^New Custom Weight Table$/);
+    await user.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(newTable()).toHaveFocus();
+  });
+
+  it('adds a saved table to the end of the list, in focus, and takes focus back when it closes', async () => {
+    const user = open();
+    await listTables(user, 'Crit Rate only');
+    await user.click(newTable());
+    await user.click(within(dialog()).getByRole('button', { name: 'Save' }));
+    await user.keyboard('{Escape}');
+    expect(rowPicker('New Weight Table')).toBeInTheDocument();
+    expect(focusedRowIndex()).toBe(1);
+    expect(newTable()).toHaveFocus();
   });
 });
 
@@ -362,6 +477,17 @@ describe('the list on a phone', () => {
     await user.click(figure(0, 'Echo Score'));
     expect(focusedCardIndex()).toBe(0);
     expect(resultsHeading()).toHaveTextContent('Crit Rate only');
+  });
+
+  it('swaps a card’s table by typing in its picker, keeping the card in focus', async () => {
+    const user = open();
+    await listTables(user, 'Crit Rate only', 'Atk only');
+    await user.click(rowPicker('Crit Rate only'));
+    await user.keyboard('dam');
+    expect(swapOptions('Crit Rate only')).toEqual(['Crit Damage only']);
+    await user.click(swapOption('Crit Rate only', 'Crit Damage only'));
+    expect(within(card(0)).getByRole('combobox')).toHaveValue('Crit Damage only');
+    expect(focusedCardIndex()).toBe(1);
   });
 
   it('keeps the add picker below the cards, and moves focus from a card’s × to the next card’s ×', async () => {

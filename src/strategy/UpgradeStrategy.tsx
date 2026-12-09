@@ -4,19 +4,17 @@ import type { StrategyName } from '../calculation/protocol';
 import { BUILT_IN_TABLES, findTable, type WeightTableData } from '../catalogue/catalogue';
 import { deleteCustomTable, saveCustomTable } from '../customTables/customTableEdits';
 import type { TableEvents } from '../customTables/tableEvents';
-import { NEW_TABLE, TableOptions } from '../evaluation/TableOptions';
 import { formatRate } from '../evaluation/format';
-import { TERM_TOOLTIPS } from '../evaluation/termTooltips';
 import { WeightsDialog, type WeightsDialogStart } from '../evaluation/WeightsDialog';
+import buttons from '../ui/buttons.module.css';
 import { CALCULATION_FAILED, CalculatingSlot, CalculationStatus } from '../ui/CalculationStatus';
 import { LiveRegion, type Announcement } from '../ui/LiveRegion';
-import { FittedSelect } from '../ui/FittedSelect';
 import { IconButton } from '../ui/IconButton';
 import { SlidersIcon } from '../ui/icons';
 import { scrollToTop } from '../ui/reducedMotion';
 import surfaces from '../ui/surfaces.module.css';
-import { Term } from '../ui/Term';
 import { usePhoneLayout } from '../ui/usePhoneLayout';
+import { WeightTableCombobox } from '../ui/WeightTableCombobox';
 import compare from './Compare.module.css';
 import { ClearRules } from './ClearRules';
 import { CompareBlock } from './CompareBlock';
@@ -61,8 +59,6 @@ const openingModes = ({ a, b }: RememberedStrategies): Record<StrategyName, bool
   A: holdsUnfinishedRule(a),
   B: b !== null && holdsUnfinishedRule(b),
 });
-
-const CHOOSE = 'Choose a Weight Table…';
 
 /**
  * The Upgrade Strategy tab (spec §8): the header, then one strategy's five Tune Stages and results, or, while comparing,
@@ -152,39 +148,36 @@ export function UpgradeStrategy({
       <LiveRegion announcement={announcement} />
       <div className={styles.head}>
         <span className={styles.field}>
-          <Term tooltip={TERM_TOOLTIPS['Substat Weight Table']}>Substat Weight Table</Term>
-          <FittedSelect
-            shown={table ? table.name : CHOOSE}
-            fitClassName={styles.pickerFit}
+          <WeightTableCombobox
+            custom={customTables}
+            builtIn={builtInTables}
+            value={table ? table.name : null}
+            label="Substat Weight Table"
             title={table?.name}
-            aria-label="Substat Weight Table"
-            value={table ? table.name : ''}
-            onChange={(event) => {
-              if (event.target.value === NEW_TABLE) setDialog({ kind: 'new' });
-              else onTableChange(event.target.value);
-            }}
-          >
-            {!table && (
-              <option value="" disabled>
-                {CHOOSE}
-              </option>
-            )}
-            <TableOptions custom={customTables} builtIn={builtInTables} />
-            <option value={NEW_TABLE}>New Custom Weight Table…</option>
-          </FittedSelect>
+            className={styles.picker}
+            onPick={onTableChange}
+          />
           {table && (
             <IconButton
               label={`Weights of ${table.name}`}
               icon={<SlidersIcon />}
+              className={styles.sliders}
               onClick={() => setDialog({ kind: 'view', name: table.name })}
             />
           )}
+          <button
+            type="button"
+            className={`${buttons.button} ${styles.headButton}`}
+            onClick={() => setDialog({ kind: 'new' })}
+          >
+            New Weight Table
+          </button>
         </span>
         {/* While comparing, each strategy has its own example picker. */}
         {!comparing && <ExamplePicker draft={a.draft} disabled={!table} onLoad={a.loadExample} />}
         <button
           type="button"
-          className={styles.button}
+          className={`${buttons.button} ${styles.headButton}`}
           disabled={!table && !comparing}
           onClick={comparing ? stopComparing : startComparing}
         >

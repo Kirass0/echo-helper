@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pickTable } from './pickTable';
 
 /** Whether anything on the page scrolls sideways. */
 const scrollsSideways = (page: Page) =>
@@ -22,13 +23,13 @@ test.describe('Echo Evaluation on a phone', () => {
     await addSubstat(page, 'Crit Rate', '8.1%');
     await addSubstat(page, 'Crit Damage', '16.2%');
     const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
-    await add.selectOption({ label: 'New Custom Weight Table…' });
+    await page.getByRole('button', { name: 'New Weight Table' }).click();
     const sheet = page.getByRole('dialog');
     await sheet.getByRole('textbox', { name: 'Name' }).fill('Changli (my rotation, quickswap)');
     await sheet.getByRole('button', { name: 'Save' }).click();
     await sheet.getByRole('button', { name: 'Close' }).click();
-    await add.selectOption('Mornye');
-    await add.selectOption('Cartethyia');
+    await pickTable(add, 'Mornye');
+    await pickTable(add, 'Cartethyia');
     await page.getByRole('textbox', { name: 'Target Score for Mornye', exact: true }).fill('20');
     await page.getByRole('textbox', { name: 'ER Target Score for Mornye', exact: true }).fill('-');
     // The type grid open in its slot.
@@ -62,8 +63,8 @@ test.describe('Echo Evaluation on a phone', () => {
     await page.goto('#evaluation');
     await addSubstat(page, 'Crit Rate', '8.1%');
     const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
-    await add.selectOption('Mornye');
-    await add.selectOption('Jinhsi');
+    await pickTable(add, 'Mornye');
+    await pickTable(add, 'Jinhsi');
     const top = async (selector: string) =>
       (await page.locator(selector).first().boundingBox())?.y ?? NaN;
     const echo = await top('section[aria-label="Your Echo"]');
@@ -86,7 +87,7 @@ test.describe('Echo Evaluation on a phone', () => {
     page,
   }) => {
     await page.goto('#evaluation');
-    await page.getByRole('combobox', { name: 'Add a Weight Table' }).selectOption('Mornye');
+    await pickTable(page.getByRole('combobox', { name: 'Add a Weight Table' }), 'Mornye');
     const opener = page.getByRole('button', { name: 'Weights of Mornye' });
     await opener.click();
     const sheet = page.getByRole('dialog');

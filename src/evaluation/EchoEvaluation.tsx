@@ -23,7 +23,7 @@ import { EchoDistributionChart } from './EchoDistributionChart';
 import { formatChance, formatEchoScore } from './format';
 import { withoutRows } from './echoEvaluationEntry';
 import { ResultBoxes } from './ResultBoxes';
-import { CustomTag } from './TableOptions';
+import { CustomTag } from './CustomTag';
 import { parseNonNegativeNumber } from '../ui/nonNegativeNumber';
 import { useRememberedEchoEvaluation } from './useRememberedEchoEvaluation';
 import { WeightTableList, type TargetTexts } from './WeightTableList';
