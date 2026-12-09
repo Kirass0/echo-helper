@@ -11,10 +11,12 @@ const CUSTOM = [{ name: 'My Camellya' }, { name: 'Aero (subDPS)' }];
 function Picker({
   initial = null,
   custom = CUSTOM,
+  builtIn = BUILT_IN,
   onPick = () => {},
 }: {
   initial?: string | null;
   custom?: readonly { name: string }[];
+  builtIn?: readonly { name: string }[];
   onPick?: (name: string) => void;
 }) {
   const [value, setValue] = useState<string | null>(initial);
@@ -22,7 +24,7 @@ function Picker({
     <>
       <WeightTableCombobox
         custom={custom}
-        builtIn={BUILT_IN}
+        builtIn={builtIn}
         value={value}
         placeholder="Choose a Weight Table…"
         label="Substat Weight Table"
@@ -133,12 +135,12 @@ describe('WeightTableCombobox', () => {
   it('points screen readers at a new option whenever the highlighted table changes while typing', async () => {
     const user = renderPicker();
     await user.click(picker());
-    await user.keyboard('e');
+    await user.keyboard('a');
     expect(highlighted()).toHaveTextContent('Aero (subDPS)');
     const before = picker().getAttribute('aria-activedescendant');
-    await user.keyboard('l');
+    await user.keyboard('m');
     // The first match is now another table, in the same place in the list.
-    expect(highlighted()).toHaveTextContent('My Camellya');
+    expect(highlighted()).toHaveTextContent(/^Camellya$/);
     expect(picker().getAttribute('aria-activedescendant')).not.toBe(before);
   });
 
@@ -158,10 +160,10 @@ describe('WeightTableCombobox', () => {
     await user.click(picker());
     await user.keyboard('cam');
     expect(groups()).toEqual([
-      { label: 'Custom', options: ['My Camellya'] },
       { label: 'Built-in', options: ['Camellya'] },
+      { label: 'Custom', options: ['My Camellya'] },
     ]);
-    expect(highlighted()).toHaveTextContent('My Camellya');
+    expect(highlighted()).toHaveTextContent(/^Camellya$/);
     // Screen readers hear the number of matches with each option.
     expect(highlighted()).toHaveAttribute('aria-posinset', '1');
     expect(highlighted()).toHaveAttribute('aria-setsize', '2');
@@ -171,6 +173,82 @@ describe('WeightTableCombobox', () => {
     expect(groups()).toEqual([
       { label: 'Custom', options: ['Aero (subDPS)'] },
       { label: 'Built-in', options: ['Electro Rover (subDPS)'] },
+    ]);
+  });
+
+  it('ranks the tables whose name holds the text earliest first, then alphabetically, highlighting the best', async () => {
+    const builtIn = [
+      'Aemeath (TB)',
+      'Denia (FB)',
+      'Electro Rover (mDPS)',
+      'Encore',
+      'Galbrena',
+    ].map((name) => ({
+      name,
+    }));
+    const user = renderPicker({ custom: [], builtIn });
+    await user.click(picker());
+    await user.keyboard('e');
+    expect(groups()).toEqual([
+      {
+        label: 'Built-in',
+        options: ['Electro Rover (mDPS)', 'Encore', 'Aemeath (TB)', 'Denia (FB)', 'Galbrena'],
+      },
+    ]);
+
+    await user.keyboard('n');
+    expect(groups()).toEqual([
+      { label: 'Built-in', options: ['Encore', 'Denia (FB)', 'Galbrena'] },
+    ]);
+    expect(highlighted()).toHaveTextContent(/^Encore$/);
+  });
+
+  it('falls back to two or more of the typed letters in order, after every name that holds the text', async () => {
+    const builtIn = ['Shorekeeper', 'Sanhua', 'Xiangli Yao', 'Sigrika', 'Lupa'].map((name) => ({
+      name,
+    }));
+    const user = renderPicker({ custom: [], builtIn });
+    await user.click(picker());
+    await user.keyboard('sk');
+    // Shorekeeper and Sigrika hold s…k equally well, so they go alphabetically; Sanhua holds only the s.
+    expect(groups()).toEqual([{ label: 'Built-in', options: ['Shorekeeper', 'Sigrika'] }]);
+
+    await user.clear(picker());
+    await user.keyboard('ua');
+    // Lupa holds u…a but not "ua", so it comes after Sanhua, which does.
+    expect(groups()).toEqual([{ label: 'Built-in', options: ['Sanhua', 'Lupa'] }]);
+
+    await user.clear(picker());
+    await user.keyboard('xly');
+    expect(groups()).toEqual([{ label: 'Built-in', options: ['Xiangli Yao'] }]);
+
+    await user.clear(picker());
+    await user.keyboard('lua');
+    // Lupa holds all three letters; Sanhua and Xiangli Yao two, Sanhua's closer together.
+    expect(groups()).toEqual([{ label: 'Built-in', options: ['Lupa', 'Sanhua', 'Xiangli Yao'] }]);
+  });
+
+  it('puts the group with the better top match first', async () => {
+    const user = renderPicker({ custom: [{ name: 'My Encore' }], builtIn: [{ name: 'Encore' }] });
+    await user.click(picker());
+    await user.keyboard('en');
+    expect(groups()).toEqual([
+      { label: 'Built-in', options: ['Encore'] },
+      { label: 'Custom', options: ['My Encore'] },
+    ]);
+    expect(highlighted()).toHaveTextContent(/^Encore$/);
+  });
+
+  it('puts the Custom group first when both groups match equally well', async () => {
+    const user = renderPicker({
+      custom: [{ name: 'Encore (Taoqi)' }],
+      builtIn: [{ name: 'Encore' }],
+    });
+    await user.click(picker());
+    await user.keyboard('en');
+    expect(groups()).toEqual([
+      { label: 'Custom', options: ['Encore (Taoqi)'] },
+      { label: 'Built-in', options: ['Encore'] },
     ]);
   });
 
@@ -206,7 +284,7 @@ describe('WeightTableCombobox', () => {
     await user.keyboard('{ArrowDown}');
     expect(highlighted()).toHaveTextContent('Aero (subDPS)');
     await user.keyboard('{ArrowDown}{ArrowDown}');
-    expect(highlighted()).toHaveTextContent('Camellya');
+    expect(highlighted()).toHaveTextContent(/^Camellya$/);
     await user.keyboard('{ArrowUp}');
     expect(highlighted()).toHaveTextContent('My Camellya');
     await user.keyboard('{Enter}');

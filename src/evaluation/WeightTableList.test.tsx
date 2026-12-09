@@ -217,7 +217,8 @@ describe('Substat Weight Tables list', () => {
     await listTables(user, 'Crit Rate only', 'Atk only');
     await user.click(rowPicker('Crit Rate only'));
     await user.keyboard('DAMAGE');
-    expect(swapOptions('Crit Rate only')).toEqual(['Crit Damage only']);
+    // Crit Rate only holds a…e of the letters, so it is a weaker match, after the one holding the text.
+    expect(swapOptions('Crit Rate only')).toEqual(['Crit Damage only', 'Crit Rate only']);
     await user.keyboard('{Enter}');
     expect(rowPicker('Crit Damage only')).toHaveValue('Crit Damage only');
   });

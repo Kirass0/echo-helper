@@ -11,9 +11,9 @@ that same long dropdown, as "New Custom Weight Table…", where it is easy to mi
 
 ## Solution
 
-Every table picker becomes a combobox you can type in. Typing filters the list down to the tables whose names contain
-the typed text. There are three pickers: Echo Evaluation's add picker under the list, the swap picker in each listed
-row or card, and Upgrade Strategy's picker.
+Every table picker becomes a combobox you can type in. Typing filters the list down to the tables whose names match
+the typed text, the best match first. There are three pickers: Echo Evaluation's add picker under the list, the swap
+picker in each listed row or card, and Upgrade Strategy's picker.
 
 "New Custom Weight Table…" is no longer an option in any picker. Instead, a "New Weight Table" text button sits next to
 Echo Evaluation's add picker and next to Upgrade Strategy's picker. It opens the same dialog the option used to open.
@@ -26,8 +26,9 @@ The "Substat Weight Table" label in front of Upgrade Strategy's picker is remove
    only shows tables that match.
 2. As a player, I want the match to ignore capitals and to work anywhere in the name, so that "cam" finds "Camellya" and
    "subdps" finds every "(subDPS)" table.
-3. As a player, I want the filtered list to keep its "Custom" and "Built-in" groups, each in alphabetical order, with a
-   group hidden when none of its tables match.
+3. As a player, I want the filtered list to keep its "Custom" and "Built-in" groups, each with its best match first and
+   the group with the better best match on top, with a group hidden when none of its tables match, so that a letter or
+   two puts the table I want first ("en" finds Encore before Denia).
 4. As a player whose typing matches nothing, I want the list to say "No matching Weight Tables", so that I know the
    picker is not broken.
 5. As a player, I want clicking or tabbing into a picker to open its list, showing every table it offers, with the
@@ -68,7 +69,11 @@ The "Substat Weight Table" label in front of Upgrade Strategy's picker is remove
   pickers.
 - **Its inputs**: the Custom and Built-in tables it offers, the current value (a table name, or none), the placeholder
   text, the accessible name, an `onPick(name)` callback and an optional `title`. It knows nothing about creating tables.
-- **Filtering**: a case-insensitive substring match on the table name. Groups and alphabetical order work as
+- **Filtering**: a case-insensitive match on the table name, ranked as wuwa_calc's resonator search ranks its hits
+  (ticket 05). A name holding the typed text ranks by where the text starts in it. Failing that, a name holding two or
+  more of the typed letters in order matches after every such name, ranked by how many letters it misses, then how
+  tightly the rest sit. Equal matches go alphabetically. Each group holds its matches best first, and the group with
+  the better best match comes first, Custom on a tie. With no text, the groups and alphabetical order work as
   `TableOptions` does today. A group with no matches is hidden. With no matches at all, the list shows "No matching
   Weight Tables" as an option that can't be picked.
 - **Opening and closing**: focus or click opens the list unfiltered and selects the input's text. Typing filters it and
@@ -96,9 +101,10 @@ The "Substat Weight Table" label in front of Upgrade Strategy's picker is remove
 
 - Tests check what the player sees and does: typing, the options shown, what gets picked, focus, and the accessible
   names. They don't look at internal state.
-- **Combobox component tests**: opening shows every offered table in its groups; typing filters case-insensitively
-  anywhere in the name; an empty group hides; no matches shows "No matching Weight Tables"; arrows and Enter pick, and
-  so does a click; Escape and blur put the value back; the role, `aria-expanded` and `aria-activedescendant` are right.
+- **Combobox component tests**: opening shows every offered table in its groups; typing filters case-insensitively,
+  ranking the best match first within and across groups; an empty group hides; no matches shows "No matching Weight
+  Tables"; arrows and Enter pick, and so does a click; Escape and blur put the value back; the role, `aria-expanded`
+  and `aria-activedescendant` are right.
 - **Existing component and e2e tests** that use `selectOptions` / `selectOption` on the pickers, or pick "New Custom
   Weight Table…", are moved to typing or clicking an option and to clicking the "New Weight Table" button. This covers
   the WeightTableList, EchoEvaluation, UpgradeStrategy, WeightsDialog, announcement, calculating and remember* tests,

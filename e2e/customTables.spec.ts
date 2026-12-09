@@ -121,7 +121,11 @@ test.describe('Substat Weight Tables list pickers', () => {
     await expect(list.getByRole('option', { name: 'Mornye', exact: true })).toHaveCount(0);
     const options = list.getByRole('option');
     await expect(options.first()).toBeVisible();
-    for (const name of await options.allTextContents()) expect(name).toMatch(/\(subDPS\)/);
+    // The tables holding "subdps" come first; names holding only some of its letters in order may follow.
+    const shown = await options.allTextContents();
+    const holding = shown.filter((name) => /\(subDPS\)/.test(name));
+    expect(holding.length).toBeGreaterThan(1);
+    expect(shown.slice(0, holding.length)).toEqual(holding);
     await list.getByRole('option', { name: 'Electro Rover (subDPS)' }).click();
 
     await expect(list).toBeHidden();

@@ -117,7 +117,8 @@ describe('the header', () => {
       within(tableList())
         .getAllByRole('option')
         .map((option) => option.textContent),
-    ).toEqual(['Atk only']);
+      // Crit Rate only holds a…t of the letters, so it is a weaker match, after the one holding the text.
+    ).toEqual(['Atk only', 'Crit Rate only']);
     await user.keyboard('{Enter}');
     expect(picker()).toHaveDisplayValue('Atk only');
     expect(screen.getByRole('button', { name: 'Weights of Atk only' })).toBeInTheDocument();

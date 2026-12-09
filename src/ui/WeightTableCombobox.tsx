@@ -56,19 +56,59 @@ const LIST_ROOM = 160;
 const alphabetical = (tables: readonly NamedTable[]) =>
   [...tables].sort((a, b) => a.name.localeCompare(b.name));
 
-/** The groups shown for this typed text: "Custom" then "Built-in", each alphabetical, a group with no match hidden. */
+/** How well a name answers the typed text, lower being better; compared item by item. */
+type MatchRank = readonly [number, number, number];
+
+/**
+ * How well `name` answers `text` (already lowercase), or null for no match. A name holding the text is a close match,
+ * ranked by where the text starts. Failing that, the letters are taken one at a time, in order but anywhere in the
+ * name, skipping those it hasn't got: two or more landing is a match ("sk" for Shorekeeper), ranked after every close
+ * one, by how many letters were skipped and then how tightly the rest sit. Two is the floor because one letter alone
+ * would match most names.
+ */
+function matchRank(name: string, text: string): MatchRank | null {
+  const lower = name.toLowerCase();
+  const at = lower.indexOf(text);
+  if (at !== -1) return [0, 0, at];
+  let landed = 0;
+  let first = -1;
+  let last = -1;
+  for (const letter of text) {
+    const found = lower.indexOf(letter, last + 1);
+    if (found === -1) continue;
+    if (first === -1) first = found;
+    last = found;
+    landed++;
+  }
+  return landed < 2 ? null : [1, text.length - landed, last - first];
+}
+
+/** Two ranks in the order they sort, the better first. */
+const byRank = (a: MatchRank, b: MatchRank) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+
+/**
+ * The groups shown for this typed text, a group with no match hidden. Each holds its matches best first, equally good
+ * ones alphabetical; the group with the better best match comes first, "Custom" on a tie. With no text that is every
+ * table, "Custom" then "Built-in", each alphabetical.
+ */
 function groupsMatching(
   custom: readonly NamedTable[],
   builtIn: readonly NamedTable[],
   typed: string,
 ) {
   const text = typed.trim().toLowerCase();
-  const matching = (tables: readonly NamedTable[]) =>
-    alphabetical(tables).filter((table) => table.name.toLowerCase().includes(text));
-  return [
-    { label: 'Custom', tables: matching(custom) },
-    { label: 'Built-in', tables: matching(builtIn) },
-  ].filter((group) => group.tables.length > 0);
+  const matching = (label: string, tables: readonly NamedTable[]) => {
+    const ranked = alphabetical(tables)
+      .map((table) => ({ table, rank: matchRank(table.name, text) }))
+      .filter((hit): hit is { table: NamedTable; rank: MatchRank } => hit.rank !== null)
+      .sort((a, b) => byRank(a.rank, b.rank));
+    const best = ranked[0]?.rank;
+    return best === undefined ? [] : [{ label, tables: ranked.map(({ table }) => table), best }];
+  };
+  // Sorting is stable, so Custom stays first when both groups' best matches are equally good.
+  return [...matching('Custom', custom), ...matching('Built-in', builtIn)]
+    .sort((a, b) => byRank(a.best, b.best))
+    .map(({ label, tables }) => ({ label, tables }));
 }
 
 const names = (groups: ReturnType<typeof groupsMatching>) =>
@@ -84,9 +124,9 @@ const idPart = (name: string) =>
 
 /**
  * A Weight Table picker you can type in (the WAI-ARIA combobox pattern): focusing or clicking it opens the list of
- * every table it offers, in a "Custom" and a "Built-in" group, each alphabetical; typing keeps only the tables whose
- * name holds the text, ignoring capitals. The arrow keys move the highlight, Enter or a click picks; Escape or leaving
- * it puts the current table's name back.
+ * every table it offers, in a "Custom" and a "Built-in" group, each alphabetical; typing keeps only the tables that
+ * match the text, ignoring capitals, best match first (see `matchRank`). The arrow keys move the highlight, Enter or a
+ * click picks; Escape or leaving it puts the current table's name back.
  */
 export function WeightTableCombobox({
   custom,
