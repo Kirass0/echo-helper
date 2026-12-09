@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { pickTable } from './pickTable';
 
 /**
  * How much wider a select is than its chosen option needs: Chromium sizes a select to its content, freed from any
@@ -33,7 +34,7 @@ test.describe('Custom Weight Tables', () => {
     await page.getByRole('button', { name: 'Add the Substat revealed at +5' }).click();
     await page.getByRole('button', { name: 'Crit Rate', exact: true }).click();
     await page.getByRole('button', { name: '8.1%' }).click();
-    await page.getByRole('combobox', { name: 'Add a Weight Table' }).selectOption('Mornye');
+    await pickTable(page.getByRole('combobox', { name: 'Add a Weight Table' }), 'Mornye');
 
     await page.getByRole('button', { name: 'Weights of Mornye' }).click();
     const dialog = page.getByRole('dialog');
@@ -130,8 +131,8 @@ test.describe('Substat Weight Tables list pickers', () => {
     // As Firefox and Safari, which have no `field-sizing: content`.
     await page.addStyleTag({ content: 'select { field-sizing: fixed !important; }' });
     const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
-    await add.selectOption('Mornye');
-    await add.selectOption('Changli');
+    await pickTable(add, 'Mornye');
+    await pickTable(add, 'Changli');
 
     for (const name of ['Mornye', 'Changli']) {
       const picker = page.getByRole('combobox', { name: `Swap ${name} for another Weight Table` });
@@ -190,7 +191,7 @@ test.describe('the weights dialog', () => {
       'A full-width sheet has no dimmed area at its side: see phoneEvaluation.spec.ts.',
     );
     await page.goto('#evaluation');
-    await page.getByRole('combobox', { name: 'Add a Weight Table' }).selectOption('Mornye');
+    await pickTable(page.getByRole('combobox', { name: 'Add a Weight Table' }), 'Mornye');
     await page.getByRole('button', { name: 'Weights of Mornye' }).click();
     const dialog = page.getByRole('dialog');
     await page.keyboard.press('Escape');

@@ -5,6 +5,7 @@ import type { WeightTableData } from '../catalogue/catalogue';
 import { inProcessCalculator } from '../test/inProcessCalculator';
 import { EchoEvaluationTab } from '../test/EchoEvaluationTab';
 import { atPhoneWidth } from '../test/phoneWidth';
+import { pickTable } from '../test/pickTable';
 
 // Small tables, so each calculation is instant. Crit Rate only weighs Crit Rate 6.0 per Reference Roll (7.5).
 const TABLES: readonly WeightTableData[] = [
@@ -24,6 +25,16 @@ function open() {
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const box = (label: string) => screen.getByRole('group', { name: label });
 const addPicker = () => screen.getByRole('combobox', { name: 'Add a Weight Table' });
+/** What the add picker's open list offers: its options' names, group by group. */
+async function addOptions(user: User) {
+  await user.click(addPicker());
+  const list = screen.getByRole('listbox', { name: 'Add a Weight Table' });
+  const names = within(list)
+    .getAllByRole('option')
+    .map((option) => option.textContent);
+  await user.keyboard('{Escape}');
+  return names;
+}
 const optionsOf = (picker: HTMLElement) =>
   within(picker)
     .getAllByRole('option')
@@ -52,7 +63,7 @@ async function addSubstat(user: User, type: string, value: string) {
 }
 
 async function listTables(user: User, ...names: string[]) {
-  for (const name of names) await user.selectOptions(addPicker(), name);
+  for (const name of names) await pickTable(user, addPicker(), name);
 }
 
 describe('Substat Weight Tables list', () => {
@@ -92,14 +103,46 @@ describe('Substat Weight Tables list', () => {
   it('offers only the tables not already listed, with no limit on how many', async () => {
     const user = open();
     await listTables(user, 'Crit Rate only');
-    expect(optionsOf(addPicker())).toEqual([
-      'Add another Weight Table…',
-      'Atk only',
-      'Crit Damage only',
-    ]);
+    expect(await addOptions(user)).toEqual(['Atk only', 'Crit Damage only']);
 
     await listTables(user, 'Atk only', 'Crit Damage only');
     expect(rows()).toHaveLength(3);
+  });
+
+  it('filters the add picker as the player types, ignoring capitals', async () => {
+    const user = open();
+    await user.click(addPicker());
+    await user.keyboard('CRIT');
+    const list = screen.getByRole('listbox', { name: 'Add a Weight Table' });
+    expect(
+      within(list)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Crit Damage only', 'Crit Rate only']);
+  });
+
+  it('reads "Choose a Weight Table…" while the list is empty, then "Add another Weight Table…"', async () => {
+    const user = open();
+    expect(addPicker()).toHaveAttribute('placeholder', 'Choose a Weight Table…');
+    expect(addPicker()).toHaveValue('');
+
+    await listTables(user, 'Crit Rate only');
+    expect(addPicker()).toHaveAttribute('placeholder', 'Add another Weight Table…');
+    expect(addPicker()).toHaveValue('');
+  });
+
+  it('adds a table picked with the arrow keys and Enter to the end of the list', async () => {
+    const user = open();
+    await listTables(user, 'Crit Rate only');
+    await user.click(addPicker());
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(
+      rows().map((r) => within(r).getAllByRole('combobox')[0]?.getAttribute('aria-label')),
+    ).toEqual([
+      'Swap Crit Rate only for another Weight Table',
+      'Swap Crit Damage only for another Weight Table',
+    ]);
+    expect(addPicker()).toHaveValue('');
   });
 
   it('puts an added table in focus, and shows each table’s figures side by side', async () => {
@@ -189,7 +232,8 @@ describe('Substat Weight Tables list', () => {
     expect(
       screen.getByText('Pick a Substat Weight Table for your Resonator below.'),
     ).toBeInTheDocument();
-    expect(optionsOf(addPicker())[0]).toBe('Choose a Weight Table…');
+    expect(addPicker()).toHaveAttribute('placeholder', 'Choose a Weight Table…');
+    expect(addPicker()).toHaveFocus();
   });
 
   it('reads Reached or Not reached in the chance columns at 5/5', async () => {
@@ -290,6 +334,8 @@ describe('Weight Table rows by keyboard', () => {
 
     await user.keyboard('{Enter}');
     expect(document.activeElement).toBe(addPicker());
+    // Focus lands there without opening its list over the page.
+    expect(addPicker()).toHaveAttribute('aria-expanded', 'false');
   });
 });
 
@@ -297,10 +343,10 @@ describe('the "New Weight Table" button', () => {
   const newTable = () => button('New Weight Table');
   const dialog = () => screen.getByRole('dialog');
 
-  it('sits right after the add picker, which offers no "New Custom Weight Table…"', () => {
-    open();
+  it('sits right after the add picker, which offers no "New Custom Weight Table…"', async () => {
+    const user = open();
     expect(addPicker().compareDocumentPosition(newTable())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(optionsOf(addPicker())).not.toContain('New Custom Weight Table…');
+    expect(await addOptions(user)).not.toContain('New Custom Weight Table…');
   });
 
   it('opens the "New Custom Weight Table" dialog, and takes focus back when it is cancelled', async () => {

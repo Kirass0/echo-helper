@@ -210,7 +210,7 @@ describe('a renamed Custom table', () => {
     await saveCustomTable(user, 'Mine');
     await user.keyboard('{Escape}');
     goTo('#evaluation');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Add a Weight Table' }), 'Mine');
+    await pickTable(user, screen.getByRole('combobox', { name: 'Add a Weight Table' }), 'Mine');
     goTo('#strategy');
     await user.click(screen.getByRole('button', { name: 'Weights of Mine' }));
     await rename(user, 'Ours');
@@ -263,10 +263,7 @@ describe('with no Weight Table', () => {
   it('picks the table added on Echo Evaluation', async () => {
     const user = open();
     goTo('#evaluation');
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Add a Weight Table' }),
-      'Atk only',
-    );
+    await pickTable(user, screen.getByRole('combobox', { name: 'Add a Weight Table' }), 'Atk only');
     goTo('#strategy');
     expect(picker()).toHaveDisplayValue('Atk only');
     expect(screen.queryByText(NO_TABLE)).toBeNull();
@@ -275,10 +272,7 @@ describe('with no Weight Table', () => {
   it('keeps its own table when Echo Evaluation adds another', async () => {
     const user = await openWithTable('Crit Rate only');
     goTo('#evaluation');
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Add a Weight Table' }),
-      'Atk only',
-    );
+    await pickTable(user, screen.getByRole('combobox', { name: 'Add a Weight Table' }), 'Atk only');
     goTo('#strategy');
     expect(picker()).toHaveDisplayValue('Crit Rate only');
   });
