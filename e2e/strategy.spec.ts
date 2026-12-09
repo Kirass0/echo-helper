@@ -86,12 +86,12 @@ test.describe('Upgrade Strategy', () => {
     await expect(page.getByRole('region', { name: 'Tune Stage 1/5 (+5)' })).toBeVisible();
   });
 
-  test('gives the Weight Table picker 16em on desktop', async ({ page, isMobile }) => {
+  test('gives the Weight Table picker 14em on desktop', async ({ page, isMobile }) => {
     test.skip(isMobile, 'On a phone the picker takes the full width.');
     await page.goto('#strategy');
     const picker = page.getByRole('combobox', { name: 'Substat Weight Table' });
     const fontSize = await picker.evaluate((input) => parseFloat(getComputedStyle(input).fontSize));
     const box = await picker.boundingBox();
-    expect(box?.width).toBeCloseTo(16 * fontSize, 0);
+    expect(box?.width).toBeCloseTo(14 * fontSize, 0);
   });
 });

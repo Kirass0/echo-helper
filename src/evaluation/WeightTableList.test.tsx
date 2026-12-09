@@ -141,7 +141,7 @@ describe('Substat Weight Tables list', () => {
     const user = open();
     await listTables(user, 'Crit Rate only');
     await user.click(addPicker());
-    await user.keyboard('{ArrowDown}{Enter}');
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     expect(
       rows().map((r) => within(r).getAllByRole('combobox')[0]?.getAttribute('aria-label')),
     ).toEqual([

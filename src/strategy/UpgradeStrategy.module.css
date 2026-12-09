@@ -27,7 +27,7 @@
   align-items: center;
 }
 
-/* The Weight Table picker keeps its 16em; the buttons beside it never squeeze it. */
+/* The Weight Table picker keeps its 14em; the buttons beside it never squeeze it. */
 .picker {
   flex: none;
 }
@@ -35,23 +35,6 @@
 /* The sliders sit closer to the picker than the "New Weight Table" button does to them. */
 .sliders {
   margin-left: -4px;
-}
-
-.button {
-  padding: 5px 12px;
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-s);
-  background: var(--panel);
-  cursor: pointer;
-}
-
-.button:hover:not(:disabled) {
-  border-color: var(--acc);
-}
-
-.button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 /* The one strategy's Clear all rules, at the top right of its panel. */
@@ -108,7 +91,8 @@
     width: auto;
   }
 
-  .button {
+  /* The head's buttons are taller on a phone, easier to tap; `.head` outweighs the plain button style. */
+  .head .headButton {
     padding: 7px 12px;
   }
 }

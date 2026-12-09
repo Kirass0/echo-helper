@@ -6,14 +6,14 @@ each swap picker offers, and the Custom tag beside it, stay as today. See `.scra
 
 **Blocked by:** 02: Type to filter in Upgrade Strategy's table picker.
 
-**Status:** needs-triage
+**Status:** done
 
 - [x] Each row's and card's swap picker is the combobox, filtering as in ticket 02, and offers its own table plus the
       tables not yet listed
 - [x] Picking a table swaps the row's table, as today; picking its own table changes nothing
 - [x] It is announced as a combobox named "Swap <table> for another Weight Table"
 - [x] Clicking or typing in the picker doesn't change which row is in focus, as with today's controls
-- [ ] On desktop it is 16em wide inside the table's name column, with the Custom tag still beside a Custom table's
+- [x] On desktop it is 14em wide inside the table's name column, with the Custom tag still beside a Custom table's
       picker; on a phone card it keeps today's width
 - [x] Unit and e2e tests that swapped tables through a row's picker type or click an option instead; an e2e test checks
       typing filters a swap picker on desktop and on a phone
@@ -28,3 +28,7 @@ each swap picker offers, and the Custom tag beside it, stay as today. See `.scra
 - The combobox's list is now placed in the window (`position: fixed`), opening over the box when there is little room
   under it, so the table's sideways scroller (601 to about 700px wide) no longer cuts it off. This changes ticket 02's
   component, and so Upgrade Strategy's picker, too.
+- The user changed the width of all three pickers (add, swap and Upgrade Strategy's) from 16em to 14em on desktop.
+  A Custom table's swap picker plus its Custom tag didn't fit 16em in the name column (about 286px, against about
+  301px), whereas 14em (210px) plus the tag does. A Custom row's swap picker is now a full 14em with its tag beside it,
+  and the e2e tests check 14em for every picker.

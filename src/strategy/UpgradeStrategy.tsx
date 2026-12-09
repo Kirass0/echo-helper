@@ -6,6 +6,7 @@ import { deleteCustomTable, saveCustomTable } from '../customTables/customTableE
 import type { TableEvents } from '../customTables/tableEvents';
 import { formatRate } from '../evaluation/format';
 import { WeightsDialog, type WeightsDialogStart } from '../evaluation/WeightsDialog';
+import buttons from '../ui/buttons.module.css';
 import { CALCULATION_FAILED, CalculatingSlot, CalculationStatus } from '../ui/CalculationStatus';
 import { LiveRegion, type Announcement } from '../ui/LiveRegion';
 import { IconButton } from '../ui/IconButton';
@@ -169,7 +170,7 @@ export function UpgradeStrategy({
           )}
           <button
             type="button"
-            className={styles.button}
+            className={`${buttons.button} ${styles.headButton}`}
             onClick={() => setDialog({ kind: 'new' })}
           >
             New Weight Table
@@ -179,7 +180,7 @@ export function UpgradeStrategy({
         {!comparing && <ExamplePicker draft={a.draft} disabled={!table} onLoad={a.loadExample} />}
         <button
           type="button"
-          className={styles.button}
+          className={`${buttons.button} ${styles.headButton}`}
           disabled={!table && !comparing}
           onClick={comparing ? stopComparing : startComparing}
         >

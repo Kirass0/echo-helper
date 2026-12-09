@@ -101,6 +101,58 @@ describe('WeightTableCombobox', () => {
     expect(highlighted()).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('opens with nothing highlighted while no table is picked, so Tab then Enter picks nothing', async () => {
+    const onPick = vi.fn();
+    const user = renderPicker({ onPick });
+    await user.tab();
+    expect(picker()).toHaveAttribute('aria-expanded', 'true');
+    expect(picker()).not.toHaveAttribute('aria-activedescendant');
+    expect(within(list()).queryAllByRole('option', { selected: true })).toEqual([]);
+    await user.keyboard('{Enter}');
+    expect(onPick).not.toHaveBeenCalled();
+    expect(picker()).toHaveValue('');
+
+    // Typing still highlights the first match.
+    await user.keyboard('jin');
+    expect(highlighted()).toHaveTextContent('Jinhsi');
+  });
+
+  it('opens again with its text selected on a click while it is focused but closed', async () => {
+    const user = renderPicker({ initial: 'Jinhsi' });
+    await user.click(picker());
+    await user.keyboard('{Escape}');
+    expect(picker()).toHaveFocus();
+    expect(picker()).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(picker());
+    expect(picker()).toHaveAttribute('aria-expanded', 'true');
+    const input = picker() as HTMLInputElement;
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'Jinhsi'.length]);
+  });
+
+  it('points screen readers at a new option whenever the highlighted table changes while typing', async () => {
+    const user = renderPicker();
+    await user.click(picker());
+    await user.keyboard('e');
+    expect(highlighted()).toHaveTextContent('Aero (subDPS)');
+    const before = picker().getAttribute('aria-activedescendant');
+    await user.keyboard('l');
+    // The first match is now another table, in the same place in the list.
+    expect(highlighted()).toHaveTextContent('My Camellya');
+    expect(picker().getAttribute('aria-activedescendant')).not.toBe(before);
+  });
+
+  it('stays open, in focus, when its list is clicked outside an option', async () => {
+    const user = renderPicker();
+    await user.click(picker());
+    await user.click(within(list()).getByText('Built-in'));
+    expect(picker()).toHaveFocus();
+    expect(picker()).toHaveAttribute('aria-expanded', 'true');
+    await user.click(list());
+    expect(picker()).toHaveFocus();
+    expect(picker()).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('keeps only the tables whose name holds the typed text, ignoring capitals, highlighting the first', async () => {
     const user = renderPicker({ initial: 'Jinhsi' });
     await user.click(picker());
@@ -151,6 +203,7 @@ describe('WeightTableCombobox', () => {
     const onPick = vi.fn();
     const user = renderPicker({ onPick });
     await user.click(picker());
+    await user.keyboard('{ArrowDown}');
     expect(highlighted()).toHaveTextContent('Aero (subDPS)');
     await user.keyboard('{ArrowDown}{ArrowDown}');
     expect(highlighted()).toHaveTextContent('Camellya');

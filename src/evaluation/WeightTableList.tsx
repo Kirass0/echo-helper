@@ -17,7 +17,7 @@ import { Term } from '../ui/Term';
 import { usePhoneLayout } from '../ui/usePhoneLayout';
 import { WeightTableCombobox, type WeightTableComboboxHandle } from '../ui/WeightTableCombobox';
 import buttons from '../ui/buttons.module.css';
-import { CustomTag } from './TableOptions';
+import { CustomTag } from './CustomTag';
 import { TERM_TOOLTIPS } from './termTooltips';
 import styles from './WeightTableList.module.css';
 
@@ -74,7 +74,7 @@ export function WeightTableList({
 }: WeightTableListProps) {
   const listedNames = new Set(rows.map((row) => row.name));
   const customNames = new Set(customTables.map((table) => table.name));
-  /** A swap picker's tables, keeping only those `kept`. */
+  /** A picker's tables, keeping only those `kept`. */
   const offered = (kept: (table: WeightTableData) => boolean): OfferedTables => ({
     custom: customTables.filter(kept),
     builtIn: builtInTables.filter(kept),
@@ -211,8 +211,7 @@ export function WeightTableList({
       <div className={styles.addRow}>
         <WeightTableCombobox
           ref={addRef}
-          custom={customTables.filter((table) => !listedNames.has(table.name))}
-          builtIn={builtInTables.filter((table) => !listedNames.has(table.name))}
+          {...offered((table) => !listedNames.has(table.name))}
           value={null}
           placeholder={rows.length ? 'Add another Weight Table…' : 'Choose a Weight Table…'}
           label="Add a Weight Table"

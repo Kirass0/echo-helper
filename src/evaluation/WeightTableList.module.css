@@ -83,7 +83,7 @@
   box-shadow: inset 3px 0 0 var(--acc);
 }
 
-/* A row's picker keeps its 16em, shrinking only when the cell has no more room beside a Custom tag. */
+/* A row's picker keeps its 14em, which leaves room beside it for a Custom tag; it shrinks only in a narrower cell. */
 .picker {
   flex: 0 1 auto;
 }
@@ -172,7 +172,7 @@
   line-height: 1.2;
 }
 
-/* The add picker keeps its 16em; the button beside it never squeezes it. */
+/* The add picker keeps its 14em; the button beside it never squeezes it. */
 .add {
   flex: none;
 }

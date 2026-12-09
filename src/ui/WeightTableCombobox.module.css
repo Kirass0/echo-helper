@@ -1,11 +1,11 @@
 /*
- * A Weight Table picker you can type in: 16em wide on desktop, a long name cut off with "…". Its list opens below it
+ * A Weight Table picker you can type in: 14em wide on desktop, a long name cut off with "…". Its list opens below it
  * (or above it, when there is more room there), at least as wide, and wider when a name needs it.
  */
 .box {
   position: relative;
   display: inline-block;
-  width: 16em;
+  width: 14em;
   min-width: 0;
 }
 

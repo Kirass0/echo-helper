@@ -75,6 +75,14 @@ const names = (groups: ReturnType<typeof groupsMatching>) =>
   groups.flatMap((group) => group.tables.map((table) => table.name));
 
 /**
+ * An option's id part for a table name: the same for that table whatever is shown, so it changes, and screen readers
+ * speak, whenever the highlighted table does. Each character an id can't hold becomes `_<hex code>_`, so no two names
+ * share one.
+ */
+const idPart = (name: string) =>
+  name.replace(/[^A-Za-z0-9-]/gu, (char) => `_${char.codePointAt(0)?.toString(16)}_`);
+
+/**
  * A Weight Table picker you can type in (the WAI-ARIA combobox pattern): focusing or clicking it opens the list of
  * every table it offers, in a "Custom" and a "Built-in" group, each alphabetical; typing keeps only the tables whose
  * name holds the text, ignoring capitals. The arrow keys move the highlight, Enter or a click picks; Escape or leaving
@@ -110,9 +118,11 @@ export function WeightTableCombobox({
     },
   }));
 
-  const groups = groupsMatching(custom, builtIn, query ?? '');
+  /** The groups shown for this typed text. */
+  const groupsFor = (typed: string) => groupsMatching(custom, builtIn, typed);
+  const groups = groupsFor(query ?? '');
   const shown = names(groups);
-  const optionId = (name: string) => `${id}-option-${shown.indexOf(name)}`;
+  const optionId = (name: string) => `${id}-option-${idPart(name)}`;
   const active = open && highlight !== null && shown.includes(highlight) ? highlight : null;
 
   const noneId = `${id}-none`;
@@ -161,12 +171,14 @@ export function WeightTableCombobox({
     if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' });
   }, [activeId]);
 
-  /** Opens the list unfiltered, the current table highlighted. */
+  /**
+   * Opens the list unfiltered, the current table highlighted. With no current table nothing is, so Enter picks nothing
+   * the player didn't choose.
+   */
   function openList() {
     setOpen(true);
     setQuery(null);
-    const all = names(groupsMatching(custom, builtIn, ''));
-    setHighlight(value !== null && all.includes(value) ? value : (all[0] ?? null));
+    setHighlight(value !== null && names(groupsFor('')).includes(value) ? value : null);
   }
 
   /** Closes the list and puts the current table's name back. */
@@ -211,7 +223,7 @@ export function WeightTableCombobox({
     }
   }
 
-  /** Keeps focus in the box while an option is clicked. */
+  /** Keeps focus in the box while anything in the list is clicked: an option, a group heading, its scrollbar. */
   const keepFocus = (event: ReactMouseEvent) => event.preventDefault();
 
   return (
@@ -242,15 +254,18 @@ export function WeightTableCombobox({
           if (keepSelection.current) event.preventDefault();
           keepSelection.current = false;
         }}
-        onClick={() => {
-          if (!open) openList();
+        onClick={(event) => {
+          // A click into the box while it is focused but closed opens it as focusing it does.
+          if (open) return;
+          openList();
+          event.currentTarget.select();
         }}
         onBlur={close}
         onChange={(event) => {
           const typed = event.target.value;
           setOpen(true);
           setQuery(typed);
-          setHighlight(names(groupsMatching(custom, builtIn, typed))[0] ?? null);
+          setHighlight(names(groupsFor(typed))[0] ?? null);
         }}
         onKeyDown={onKeyDown}
       />
@@ -262,6 +277,7 @@ export function WeightTableCombobox({
         aria-label={label}
         className={styles.list}
         hidden={!open}
+        onMouseDown={keepFocus}
       >
         {open &&
           (groups.length === 0 ? (
@@ -271,7 +287,6 @@ export function WeightTableCombobox({
               aria-disabled="true"
               aria-selected="false"
               className={styles.none}
-              onMouseDown={keepFocus}
             >
               {NO_MATCHES}
             </div>
@@ -291,7 +306,6 @@ export function WeightTableCombobox({
                     aria-setsize={shown.length}
                     aria-posinset={shown.indexOf(name) + 1}
                     className={styles.option}
-                    onMouseDown={keepFocus}
                     onClick={() => pick(name)}
                   >
                     {name}
