@@ -86,9 +86,47 @@ describe('golden fixture loader', () => {
       rules: [{ kind: 'echoScore', minEchoScore: 12.7 }],
     });
     expect(owners.strategy.ruleGroups[0]!.rules).toEqual([
-      { kind: 'targetChance', minChancePercent: 1, targetScore: 12.7 },
+      { kind: 'goalChance', minChancePercent: 1 },
     ]);
     expect(owners.result.lowestSuccessfulEchoScore).toBe(12.700013953488371);
+  });
+
+  it("fails on a C# Chance rule whose Target Value isn't the Goal's one Echo Score rule", () => {
+    const fixture = readGoldenFixture('upgrade-strategy.json') as {
+      Strategies: { Name: string; RuleGroups: { TuneStage: number; Rules: object[] }[] }[];
+    };
+    // The owner's saved strategy, Chance 1% for 12.7 at stages 2 to 4, with its Goal replaced.
+    const withGoal = (goal: { TuneStage: number; Rules: object[] }[]) => ({
+      ...fixture,
+      Strategies: fixture.Strategies.map((strategy) =>
+        strategy.Name === "Owner's saved strategy"
+          ? {
+              ...strategy,
+              RuleGroups: [
+                ...strategy.RuleGroups.filter(({ TuneStage }) => TuneStage < 5),
+                ...goal,
+              ],
+            }
+          : strategy,
+      ),
+    });
+    const echoScore = (value: number) => ({ Kind: 'MinEchoValue', MinEchoValue: value });
+    const critRate = { Kind: 'StatValue', SubstatType: 'Critical_Rate', MinValue: 6 };
+
+    expect(() =>
+      loadUpgradeStrategyFixtures(withGoal([{ TuneStage: 5, Rules: [echoScore(12.7)] }])),
+    ).not.toThrow();
+    for (const goal of [
+      [{ TuneStage: 5, Rules: [echoScore(12)] }],
+      [],
+      [
+        { TuneStage: 5, Rules: [echoScore(12.7)] },
+        { TuneStage: 5, Rules: [echoScore(12.7)] },
+      ],
+      [{ TuneStage: 5, Rules: [echoScore(12.7), critRate] }],
+      [{ TuneStage: 5, Rules: [critRate] }],
+    ])
+      expect(() => loadUpgradeStrategyFixtures(withGoal(goal))).toThrow(/Owner's saved strategy/);
   });
 });
 

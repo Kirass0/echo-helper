@@ -2,7 +2,7 @@
 
 A one-off C# console project that exports the golden fixtures in `tests/fixtures/golden/` from the source WPF project's Core. The TypeScript Core must reproduce every value in them within `1e-9` (spec §3, "Golden fixtures"). CI never runs it.
 
-**Exported from:** `EchoHelperClaude` at commit `f69385c0cd83dee4a1fc3765accc1234c234316e` (`f69385c`), on 2026-11-21. Its `EchoHelper.Core` is identical to `53ce242`'s; the commit changes only the Value Tables. The first export, from `53ce242` and its 28 tables, was replaced the same day.
+**Exported from:** `EchoHelperClaude` at commit `f69385c0cd83dee4a1fc3765accc1234c234316e` (`f69385c`), on 2026-11-21. Its `EchoHelper.Core` is identical to `53ce242`'s; the commit changes only the Value Tables. The first export, from `53ce242` and its 28 tables, was replaced the same day. On 2026-12-11 `upgrade-strategy.json` was re-exported from the same commit after the "Substat Roll on flat and Energy Regen values" strategy's stage 3 rule became Chance(10, 10), so that it reads as a Goal Chance rule (see the mapping note below).
 
 **The output matches only that day's game data:** the 61 Value Tables in that commit's `data/valueTables.json` (the same as `%AppData%\EchoHelper\valueTables.json`, the catalogue's starting contents), and the roll values, roll chances and Tuning Costs hard-coded in that commit's `EchoHelper.Core`. When the web app's game data changes, the fixtures get regenerated from the TypeScript Core as regression snapshots. Rerunning this exporter is then only an optional cross-check against an equally updated WPF project.
 
@@ -24,6 +24,8 @@ Every input is fixed in `Fixtures.cs`: the sample Echo Values, the synthetic Ech
 ## Fixture schema
 
 The field names are the C# ones. The fixture loader maps them to glossary names: Echo Value → Echo Score, Value Table → Substat Weight Table, Target Value → Target Score, Kept → Successful, ChanceToReachTarget → Target Chance.
+
+The C# Core has only the old Chance rule, which tests a Target Chance for its own Target Value. The loader reads every C# Chance rule as a Goal Chance rule with the same MinChancePercent, which means the same when the Target Value equals the Goal: one Rule Group at Tune Stage 5 holding one MinEchoValue rule with that value. The loader fails on a Chance rule whose Target Value doesn't equal such a Goal, so every strategy here keeps that shape.
 
 - Chances and rates are in [0, 1].
 - Substat types are the C# enum names (`Atk_Percent`, `Def_Flat`, `Critical_Rate` and so on).
@@ -63,8 +65,8 @@ Every file has a `Source` object with the repository, the full commit and the no
   - several Rule Groups at one stage
   - an impossible rule (Critical Rate ≥ 11)
   - an impossible Rule Group beside a possible one
-  - Substat Roll rules on Flat ATK, Flat DEF, Flat HP and Energy Regen values
-  - Target Chance from the first stage
+  - Substat Roll rules on Flat ATK, Flat DEF, Flat HP and Energy Regen values, then Chance 10% for 10 at stage 3 and MinEchoValue 10 at stage 5
+  - Target Chance from the first stage (read as Goal Chance): Chance 5% and 20% for 14, then MinEchoValue 14 at stage 5
 - `Cases[]`: every strategy on every table, 40 cases. Each has `StrategyName`, `ValueTableName` and:
   - `Result`: `EchoCalculator.CalculateUpgradeStrategy` serialized as it is: `{ SuccessRate, AverageCostPerKeptEcho { Echoes, Exp, Tuners, ShellCredits }, Discards[] { TuneStage, DiscardRate }, AverageKeptEchoValue, MinimumKeptEchoValue }`. Discard Rates are shares of all Echoes started. The per-kept fields are null when no Echo is kept.
 
