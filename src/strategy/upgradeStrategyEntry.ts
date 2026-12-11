@@ -7,8 +7,10 @@ import { formatNonNegativeNumber } from '../ui/nonNegativeNumber';
 import { loadExample } from './examples';
 import {
   emptyStrategy,
+  GOAL_STAGE_INDEX,
+  isRuleKind,
   newRule,
-  RULE_KIND_NAMES,
+  ruleKindsAt,
   SUBSTAT_COUNTS,
   type RuleDraft,
   type RuleKind,
@@ -27,12 +29,6 @@ export interface UpgradeStrategyState {
 
 /** The `localStorage` key of the Upgrade Strategy entry. */
 export const UPGRADE_STRATEGY_KEY = 'echo-helper.upgrade-strategy';
-
-const RULE_KINDS: ReadonlySet<unknown> = new Set(Object.keys(RULE_KIND_NAMES));
-/** The kinds a rule at Tune Stage 5 can be: a Goal Chance rule there would refer to itself. */
-const LAST_STAGE_KINDS: ReadonlySet<unknown> = new Set(
-  [...RULE_KINDS].filter((kind) => kind !== 'goalChance'),
-);
 
 const asArray = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
 
@@ -56,7 +52,7 @@ function salvageText(stored: unknown): string {
  * no option it has (the kind, the count, a value the Substat never rolls) starts as in a new rule. What isn't a rule
  * at all is dropped.
  */
-function salvageRule(stored: unknown, kinds: ReadonlySet<unknown>): RuleDraft | null {
+function salvageRule(stored: unknown, kinds: readonly RuleKind[]): RuleDraft | null {
   if (!isRecord(stored)) return null;
   const fresh = newRule();
   const { count, substatType: type, minValue } = stored;
@@ -64,7 +60,7 @@ function salvageRule(stored: unknown, kinds: ReadonlySet<unknown>): RuleDraft | 
   const rolls = substatType ? possibleRolls(substatType).map((roll) => roll.value) : [];
   return {
     ...fresh,
-    kind: kinds.has(stored.kind) ? (stored.kind as RuleKind) : fresh.kind,
+    kind: isRuleKind(stored.kind) && kinds.includes(stored.kind) ? stored.kind : fresh.kind,
     count: SUBSTAT_COUNTS.includes(count as number) ? (count as number) : fresh.count,
     substatTypes: [...new Set(asArray(stored.substatTypes).filter(isSubstatType))],
     substatType,
@@ -75,7 +71,7 @@ function salvageRule(stored: unknown, kinds: ReadonlySet<unknown>): RuleDraft | 
 }
 
 /** A Tune Stage's Rule Groups: what isn't a rule goes, and so does a Rule Group left without rules. */
-function salvageStage(stored: unknown, kinds: ReadonlySet<unknown>): StageDraft {
+function salvageStage(stored: unknown, kinds: readonly RuleKind[]): StageDraft {
   return asArray(stored)
     .map((ruleGroup) => asArray(ruleGroup).flatMap((rule) => salvageRule(rule, kinds) ?? []))
     .filter((rules) => rules.length > 0);
@@ -87,7 +83,7 @@ function salvageStrategy(stored: unknown): StrategyDraft | null {
   const stages = stored.stages as readonly unknown[];
   return {
     stages: Array.from({ length: MAX_TUNE_STAGE }, (_, i) =>
-      salvageStage(stages[i], i === MAX_TUNE_STAGE - 1 ? LAST_STAGE_KINDS : RULE_KINDS),
+      salvageStage(stages[i], ruleKindsAt(i + 1)),
     ),
   };
 }
@@ -112,7 +108,7 @@ function targetChanceToGoalChance(stored: unknown): unknown {
       Array.isArray(stage)
         ? stage.map((ruleGroup: unknown) =>
             Array.isArray(ruleGroup)
-              ? ruleGroup.map((old: unknown) => rule(old, i === MAX_TUNE_STAGE - 1))
+              ? ruleGroup.map((old: unknown) => rule(old, i === GOAL_STAGE_INDEX))
               : ruleGroup,
           )
         : stage,

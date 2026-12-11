@@ -33,19 +33,20 @@ export interface UpgradeStrategyResult {
 }
 
 /**
- * The finishing tables Goal Chance rules read: the Echo Scores finishing an Echo adds, keyed by a Weight Table's
- * weights and the Substat types that can be added. Kept by the caller between calculations, it makes threshold and
- * rule edits on an unchanged Weight Table rebuild none of them.
+ * The added Echo Score tables Goal Chance rules read: the Echo Scores finishing an Echo adds, keyed by a Weight Table's
+ * weights and the Substat types that can be added. Kept by the caller between calculations, it lets threshold edits,
+ * and rule edits that keep the Substat types the Goal's Substat Count and Substat Roll rules name, rebuild none of them
+ * on an unchanged Weight Table; naming other Substat types there builds new ones.
  */
-export class FinishingTableCache {
+export class AddedEchoScoreCache {
   readonly #tables = new Map<string, SortedFinishingEchoScores>();
 
-  /** How many finishing tables have been built. */
+  /** How many added Echo Score tables have been built. */
   get size(): number {
     return this.#tables.size;
   }
 
-  /** How many Echo Scores the finishing tables hold, over all of them. */
+  /** How many Echo Scores the added Echo Score tables hold, over all of them. */
   get entries(): number {
     let entries = 0;
     for (const table of this.#tables.values()) entries += table.scores.length;
@@ -71,20 +72,22 @@ export class FinishingTableCache {
       (set, _, i) => (weights[i] === 0 ? set | (1 << i) : set),
       0,
     );
-    // Types weighted 0 add 0: forced ones add nothing, and which of them the pool holds doesn't matter.
-    const keptForced = forced & ~unweighted;
-    let keptPool = pool & ~unweighted;
+    // Types weighted 0 add 0: forced ones add nothing, and which of them the pool holds doesn't matter. So the table is
+    // built from, and keyed by, the forced types with weight, and the pool's types with weight plus as many of the
+    // first unweighted types as the pool holds unweighted ones.
+    const weightedForced = forced & ~unweighted;
+    let canonicalPool = pool & ~unweighted;
     let unweightedInPool = popCount(pool & unweighted);
     SUBSTAT_TYPES.forEach((_, i) => {
       if (unweightedInPool > 0 && (unweighted & (1 << i)) !== 0) {
-        keptPool |= 1 << i;
+        canonicalPool |= 1 << i;
         unweightedInPool--;
       }
     });
-    const key = `${weights.join(',')}|added ${keptForced} ${keptPool} ${toAdd}`;
+    const key = `${weights.join(',')}|added ${weightedForced} ${canonicalPool} ${toAdd}`;
     let added = this.#tables.get(key);
     if (!added) {
-      const scores = addedEchoScores(typesOf(keptPool), toAdd, table, typesOf(keptForced));
+      const scores = addedEchoScores(typesOf(canonicalPool), toAdd, table, typesOf(weightedForced));
       added = sortedFinishingEchoScores(scores.scores, chancesOf(scores, false));
       this.#tables.set(key, added);
     }
@@ -97,8 +100,8 @@ export interface UpgradeStrategyOptions {
   readonly signal?: AbortSignal | undefined;
   /** Called with the share done, in (0, 1], after each Tune Stage up to the last one with rules, and with 1 at the end. */
   readonly onProgress?: ((progress: number) => void) | undefined;
-  /** The finishing tables to reuse; without it, each calculation builds its own. */
-  readonly cache?: FinishingTableCache | undefined;
+  /** The added Echo Score tables to reuse; without it, each calculation builds its own. */
+  readonly cache?: AddedEchoScoreCache | undefined;
 }
 
 // A roll key holds, per Substat type a Substat Roll rule names, the index of its roll plus one in a base-16 digit.
@@ -176,7 +179,7 @@ class StateGroupMap<T> {
 export function calculateUpgradeStrategy(
   strategy: UpgradeStrategy,
   table: SubstatWeightTable,
-  { signal, onProgress, cache = new FinishingTableCache() }: UpgradeStrategyOptions = {},
+  { signal, onProgress, cache = new AddedEchoScoreCache() }: UpgradeStrategyOptions = {},
 ): UpgradeStrategyResult {
   signal?.throwIfAborted();
   const byStage = ruleGroupsByStage(strategy);
@@ -456,7 +459,7 @@ interface NeededRun {
 /** What the rules of one Upgrade Strategy read besides the Echo, and which parts of it they read from each Tune Stage on. */
 class RuleContext {
   readonly #table: SubstatWeightTable;
-  readonly #cache: FinishingTableCache;
+  readonly #cache: AddedEchoScoreCache;
   // The digit of each Substat type a Substat Roll rule names in a roll key.
   readonly #rollSlots = new Map<SubstatType, number>();
   // Indexed by Tune Stage, with an extra entry past the last: what rules at that Tune Stage or later read.
@@ -479,7 +482,7 @@ class RuleContext {
   constructor(
     table: SubstatWeightTable,
     byStage: readonly (readonly (readonly UpgradeRule[])[])[],
-    cache: FinishingTableCache,
+    cache: AddedEchoScoreCache,
   ) {
     this.#table = table;
     this.#cache = cache;
@@ -604,6 +607,7 @@ class RuleContext {
       (types & typeBit) !== 0 && lowestDigit > 0 && digitOf(rollKey, slot) >= lowestDigit;
   }
 
+  /** A Rule Group at Tune Stage 5, which ruleGroupsByStage has checked holds no Goal Chance rule. */
   #compileGoalGroup(rules: readonly UpgradeRule[]): GoalGroup {
     const keyRules: KeyRule[] = [];
     let minEchoScore = -Infinity;
@@ -616,8 +620,6 @@ class RuleContext {
         case 'echoScore':
           minEchoScore = Math.max(minEchoScore, rule.minEchoScore);
           break;
-        case 'goalChance':
-          throw new RangeError(`A Goal Chance rule can't be at Tune Stage ${MAX_TUNE_STAGE}.`);
       }
     }
     return { keyRules, minEchoScore };
@@ -738,31 +740,33 @@ function neededEchoScores(runs: readonly NeededRun[]): {
   chancesBelow: Float64Array;
 } {
   // Each run is read from its highest added Echo Score down, so its needs ascend.
-  const at = Int32Array.from(runs, (run) => run.added.scores.length - 1);
+  const nextIndexOf = Int32Array.from(runs, (run) => run.added.scores.length - 1);
   const capacity = runs.reduce((sum, run) => sum + run.added.scores.length, 0);
   const needed = new Float64Array(capacity);
   const chances = new Float64Array(capacity);
   const heap = new RunHeap(runs.length);
-  runs.forEach((run, r) => heap.push(r, run.shift - run.added.scores[at[r]!]!));
-  let n = -1;
-  let last = NaN;
+  runs.forEach((run, runIndex) =>
+    heap.push(runIndex, run.shift - run.added.scores[nextIndexOf[runIndex]!]!),
+  );
+  let lastWritten = -1;
+  let lastNeed = NaN;
   while (heap.size > 0) {
-    const r = heap.topRun;
+    const runIndex = heap.topRun;
     const need = heap.topKey;
-    const run = runs[r]!;
-    const i = at[r]!;
+    const run = runs[runIndex]!;
+    const i = nextIndexOf[runIndex]!;
     const chance = run.added.chances[i]! * run.chance;
-    if (need === last) chances[n]! += chance;
+    if (need === lastNeed) chances[lastWritten]! += chance;
     else {
-      needed[++n] = last = need;
-      chances[n] = chance;
+      needed[++lastWritten] = lastNeed = need;
+      chances[lastWritten] = chance;
     }
     if (i > 0) {
-      at[r] = i - 1;
+      nextIndexOf[runIndex] = i - 1;
       heap.advanceTop(run.shift - run.added.scores[i - 1]!);
     } else heap.popTop();
   }
-  const length = n + 1;
+  const length = lastWritten + 1;
   return { needed: needed.slice(0, length), chancesBelow: chancesBelow(chances.slice(0, length)) };
 }
 

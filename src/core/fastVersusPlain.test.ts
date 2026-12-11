@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   Echo,
-  FinishingTableCache,
+  AddedEchoScoreCache,
   MAX_TUNE_STAGE,
   SUBSTAT_TYPES,
   UpgradeRule,
@@ -149,7 +149,7 @@ describe('the fast Core agrees with the plain reference', () => {
   const strategyCases = tables.flatMap((table, i) => {
     const random = seededRandom(300 + i);
     const best = plain.finishingEchoScores(new Echo(), table).outcomes.at(-1)!.score;
-    const cache = new FinishingTableCache();
+    const cache = new AddedEchoScoreCache();
     return randomStrategies(random, best, RULE_KINDS[i % RULE_KINDS.length]!).map(
       (strategy, j) => [`${table.name}, strategy ${j}`, table, strategy, cache] as const,
     );

@@ -7,7 +7,7 @@ import {
   substatWeightTable,
   upgradeStrategy,
   type CostPerSuccessfulEcho,
-  FinishingTableCache,
+  AddedEchoScoreCache,
   type RuleGroup,
   type SubstatWeightTable,
   type UpgradeStrategy,
@@ -60,7 +60,7 @@ function calculate(
   options: {
     onProgress?: (progress: number) => void;
     signal?: AbortSignal;
-    cache?: FinishingTableCache;
+    cache?: AddedEchoScoreCache;
   } = {},
 ): UpgradeStrategyResult {
   return calculateUpgradeStrategy(strategy, table, options);

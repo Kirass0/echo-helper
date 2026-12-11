@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef } from 'react';
-import { MAX_TUNE_STAGE, possibleRolls, type SubstatType } from '../core/gameData';
+import { possibleRolls, type SubstatType } from '../core/gameData';
 import { formatRate, formatSubstatValue } from '../evaluation/format';
 import { SUBSTAT_DISPLAY_ORDER, SUBSTAT_NAMES } from '../evaluation/substats';
 import { fadedWhen } from '../ui/CalculationStatus';
@@ -10,8 +10,10 @@ import { usePhoneLayout } from '../ui/usePhoneLayout';
 import {
   addRuleGroup,
   addRule,
+  GOAL_STAGE_INDEX,
   removeRule,
   RULE_KIND_NAMES,
+  ruleKindsAt,
   ruleProblem,
   SUBSTAT_COUNTS,
   updateRule,
@@ -28,10 +30,6 @@ import styles from './StageEditor.module.css';
 
 /** "Tune Stage 2/5 (+10)". */
 export const stageName = (tuneStage: number) => `Tune Stage ${tuneStage}/5 (+${tuneStage * 5})`;
-
-const KINDS = Object.entries(RULE_KIND_NAMES) as [RuleKind, string][];
-/** At Tune Stage 5 a Goal Chance rule would refer to itself: the Goal is that stage's rules. */
-const LAST_STAGE_KINDS = KINDS.filter(([kind]) => kind !== 'goalChance');
 
 export interface StageEditorProps {
   draft: StrategyDraft;
@@ -91,7 +89,7 @@ export function StageEditor({
   }
 
   // Without rules at Tune Stage 5 there is no Goal: every Goal Chance rule passes.
-  const noGoal = (draft.stages[MAX_TUNE_STAGE - 1]?.length ?? 0) === 0;
+  const noGoal = (draft.stages[GOAL_STAGE_INDEX]?.length ?? 0) === 0;
 
   return (
     <div ref={listRef} className={narrow ? styles.narrow : undefined}>
@@ -223,7 +221,7 @@ function Stage({
                         .map(({ field }) => field)}
                       joined={index > 0}
                       phone={phone}
-                      kinds={tuneStage === MAX_TUNE_STAGE ? LAST_STAGE_KINDS : KINDS}
+                      kinds={ruleKindsAt(tuneStage)}
                       noGoal={noGoal}
                       onRemove={() => onRemoveRule(box, index)}
                       onUpdate={(fields) => onUpdateRule(box, index, fields)}
@@ -269,8 +267,8 @@ function RuleRow({
   joined: boolean;
   /** Whether the screen is phone width. */
   phone: boolean;
-  /** The kinds its picker offers, with their names. */
-  kinds: readonly [RuleKind, string][];
+  /** The kinds its picker offers. */
+  kinds: readonly RuleKind[];
   /** Whether Tune Stage 5 has no rules, so there is no Goal. */
   noGoal: boolean;
   onRemove(): void;
@@ -406,9 +404,9 @@ function RuleRow({
       value={rule.kind}
       onChange={(event) => onUpdate({ kind: event.target.value as RuleKind })}
     >
-      {kinds.map(([kind, label]) => (
+      {kinds.map((kind) => (
         <option key={kind} value={kind}>
-          {label}
+          {RULE_KIND_NAMES[kind]}
         </option>
       ))}
     </select>

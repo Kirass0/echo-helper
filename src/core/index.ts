@@ -41,7 +41,7 @@ export {
   type UpgradeStrategy,
 } from './upgradeStrategy';
 export {
-  FinishingTableCache,
+  AddedEchoScoreCache,
   calculateUpgradeStrategy,
   type CostPerSuccessfulEcho,
   type TuneStageDiscards,

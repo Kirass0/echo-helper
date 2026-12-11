@@ -15,6 +15,21 @@ export const RULE_KIND_NAMES: Readonly<Record<RuleKind, string>> = {
   goalChance: 'Goal Chance',
 };
 
+const RULE_KINDS = Object.keys(RULE_KIND_NAMES) as RuleKind[];
+
+export const isRuleKind = (value: unknown): value is RuleKind =>
+  (RULE_KINDS as readonly unknown[]).includes(value);
+
+/**
+ * The kinds a rule at this Tune Stage can be, in the picker's order. At Tune Stage 5 a Goal Chance rule would refer to
+ * itself: the Goal is that stage's rules.
+ */
+export const ruleKindsAt = (tuneStage: number): readonly RuleKind[] =>
+  tuneStage === MAX_TUNE_STAGE ? RULE_KINDS.filter((kind) => kind !== 'goalChance') : RULE_KINDS;
+
+/** The index in a draft's stages of Tune Stage 5, whose Rule Groups are the Goal. */
+export const GOAL_STAGE_INDEX = MAX_TUNE_STAGE - 1;
+
 /** One rule as edited: its kind, and the fields of every kind. Number fields are the text typed. */
 export interface RuleDraft {
   /** Tells rules apart while they are edited, added and removed; it means nothing else. */

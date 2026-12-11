@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  FinishingTableCache,
+  AddedEchoScoreCache,
   calculateUpgradeStrategy,
   echoScoreDistribution,
   evaluateEcho,
@@ -109,7 +109,7 @@ export function goldenUpgradeStrategySuite(
   const middle = Math.ceil(onTable.length / 2);
   const fixtures = half === 'first' ? onTable.slice(0, middle) : onTable.slice(middle);
   describe(`golden Upgrade Strategy on ${tableName}, ${half} half`, () => {
-    const cache = new FinishingTableCache();
+    const cache = new AddedEchoScoreCache();
 
     it.each(fixtures.map((fixture) => [fixture.name, fixture] as const))(
       '%s',
