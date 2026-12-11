@@ -684,7 +684,8 @@ describe('the example strategies', () => {
     release();
     await waitFor(() => expect(echoScoreField(5)).toHaveValue('6.5'));
     expect(within(stage(5)).queryByText('Calculating…')).toBeNull();
-    expect(asked).toHaveBeenCalledTimes(before + 1);
+    // The filled-in strategy is sent from an effect, which React may run a task after it shows the thresholds.
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(before + 1));
   });
 
   it('are worked out for a table chosen while pending, superseding the pending one', async () => {
