@@ -34,10 +34,15 @@ afterEach(() => {
 
 const stored = (data: unknown, version = 2) => JSON.stringify({ version, data });
 const picker = () => screen.getByRole('combobox', { name: 'Substat Weight Table' });
-const stage = (n: number) => screen.getByRole('region', { name: `Tune Stage ${n}/5 (+${n * 5})` });
+const stage = (n: number) =>
+  screen.getByRole('region', {
+    name: `Tune Stage ${n}/5 (+${n * 5})${n === 5 ? ' (the Goal)' : ''}`,
+  });
 const strategyPanel = (name: 'A' | 'B') => screen.getByRole('region', { name: `Strategy ${name}` });
 const panelStage = (name: 'A' | 'B', n: number) =>
-  within(strategyPanel(name)).getByRole('region', { name: `Tune Stage ${n}/5 (+${n * 5})` });
+  within(strategyPanel(name)).getByRole('region', {
+    name: `Tune Stage ${n}/5 (+${n * 5})${n === 5 ? ' (the Goal)' : ''}`,
+  });
 const NO_TABLE = 'Pick a Substat Weight Table above to build an Upgrade Strategy.';
 
 /** A stored rule, holding the fields of every kind. */

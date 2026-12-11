@@ -104,7 +104,7 @@ describe('a strategy that can’t be calculated', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Replace' }));
 
     expect(await within(results()).findByText(FAILED)).toBeInTheDocument();
-    const stage5 = screen.getByRole('region', { name: 'Tune Stage 5/5 (+25)' });
+    const stage5 = screen.getByRole('region', { name: 'Tune Stage 5/5 (+25) (the Goal)' });
     expect(within(stage5).queryByText(CALCULATING)).toBeNull();
     expect(within(stage5).getByRole('textbox', { name: 'Echo Score' })).toHaveValue('');
   });

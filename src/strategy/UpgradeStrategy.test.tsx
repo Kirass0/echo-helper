@@ -44,7 +44,11 @@ function expectPlaceholder() {
   expect(picker()).toHaveAttribute('placeholder', 'Search or pick…');
 }
 const newTable = () => screen.getByRole('button', { name: 'New Weight Table' });
-const stage = (n: number) => screen.getByRole('region', { name: `Tune Stage ${n}/5 (+${n * 5})` });
+// Tune Stage 5 is named as the Goal too.
+const stage = (n: number) =>
+  screen.getByRole('region', {
+    name: `Tune Stage ${n}/5 (+${n * 5})${n === 5 ? ' (the Goal)' : ''}`,
+  });
 const results = () => screen.getByRole('region', { name: 'Results' });
 const NO_TABLE = 'Pick a Substat Weight Table above to build an Upgrade Strategy.';
 
@@ -365,6 +369,15 @@ describe('a rule', () => {
     for (const n of [1, 4])
       expect(kinds(n)).toEqual(['Substat Count', 'Substat Roll', 'Echo Score', 'Goal Chance']);
     expect(kinds(5)).toEqual(['Substat Count', 'Substat Roll', 'Echo Score']);
+  });
+
+  it('names Tune Stage 5 as the Goal', async () => {
+    await openWithTable();
+    for (const n of [1, 2, 3, 4])
+      expect(within(stage(n)).getByRole('heading')).not.toHaveTextContent('Goal');
+    expect(within(stage(5)).getByRole('heading')).toHaveTextContent(
+      'Tune Stage 5/5 (+25) (the Goal)',
+    );
   });
 
   it('says "No goal set" beside a Goal Chance rule exactly while Tune Stage 5 has no rules', async () => {
@@ -762,7 +775,9 @@ describe('clearing the strategy', () => {
 
 const strategyPanel = (name: 'A' | 'B') => screen.getByRole('region', { name: `Strategy ${name}` });
 const panelStage = (name: 'A' | 'B', n: number) =>
-  within(strategyPanel(name)).getByRole('region', { name: `Tune Stage ${n}/5 (+${n * 5})` });
+  within(strategyPanel(name)).getByRole('region', {
+    name: `Tune Stage ${n}/5 (+${n * 5})${n === 5 ? ' (the Goal)' : ''}`,
+  });
 const comparison = () => screen.getByRole('region', { name: 'B compared with A' });
 const comparisonRow = (label: string) =>
   within(comparison()).getByRole('row', { name: new RegExp(`^${label}`) });

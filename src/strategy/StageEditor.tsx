@@ -178,6 +178,13 @@ function Stage({
             aria-hidden="true"
           />
           {stageName(tuneStage)}
+          {/* Named "Tune Stage 5/5 (+25) (the Goal)". */}
+          {tuneStage === GOAL_STAGE_INDEX + 1 && (
+            <>
+              {' '}
+              <span className={styles.goal}>(the Goal)</span>
+            </>
+          )}
         </h3>
         <div className={fadedWhen(stale)}>
           <div className={styles.discardBar} aria-hidden="true">
