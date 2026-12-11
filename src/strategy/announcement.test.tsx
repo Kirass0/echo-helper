@@ -31,7 +31,10 @@ afterEach(() => {
 
 const picker = () => screen.getByRole('combobox', { name: 'Substat Weight Table' });
 const results = () => screen.getByRole('region', { name: 'Results' });
-const stage = (n: number) => screen.getByRole('region', { name: `Tune Stage ${n}/5 (+${n * 5})` });
+const stage = (n: number) =>
+  screen.getByRole('region', {
+    name: `Tune Stage ${n}/5 (+${n * 5})${n === 5 ? ' (the Goal)' : ''}`,
+  });
 /** The visible tab's live region; the hidden tab's isn't spoken. */
 const region = () => screen.getByRole('status');
 /** The line spoken once results settle: about 1 s after, so a little more than the usual wait. */

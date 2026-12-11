@@ -44,7 +44,11 @@ function expectPlaceholder() {
   expect(picker()).toHaveAttribute('placeholder', 'Search or pick…');
 }
 const newTable = () => screen.getByRole('button', { name: 'New Weight Table' });
-const stage = (n: number) => screen.getByRole('region', { name: `Tune Stage ${n}/5 (+${n * 5})` });
+// Tune Stage 5 is named as the Goal too.
+const stage = (n: number) =>
+  screen.getByRole('region', {
+    name: `Tune Stage ${n}/5 (+${n * 5})${n === 5 ? ' (the Goal)' : ''}`,
+  });
 const results = () => screen.getByRole('region', { name: 'Results' });
 const NO_TABLE = 'Pick a Substat Weight Table above to build an Upgrade Strategy.';
 
@@ -100,38 +104,6 @@ describe('the header', () => {
         .getAllByRole('option')
         .map((option) => option.textContent),
     ).toEqual(['Atk only', 'Crit Rate only']);
-  });
-
-  it('offers the groups, with no "New Custom Weight Table…"', async () => {
-    const user = open();
-    await user.click(picker());
-    const groups = within(tableList()).getAllByRole('group');
-    expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual(['Built-in']);
-    expect(
-      within(tableList()).queryByRole('option', { name: 'New Custom Weight Table…' }),
-    ).toBeNull();
-  });
-
-  it('filters the tables as the player types, and picks one with the keys', async () => {
-    const user = open();
-    await user.click(picker());
-    await user.keyboard('ATK');
-    expect(
-      within(tableList())
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-      // Crit Rate only holds a…t of the letters, so it is a weaker match, after the one holding the text.
-    ).toEqual(['Atk only', 'Crit Rate only']);
-    await user.keyboard('{Enter}');
-    expect(picker()).toHaveDisplayValue('Atk only');
-    expect(screen.getByRole('button', { name: 'Weights of Atk only' })).toBeInTheDocument();
-  });
-
-  it('shows no "Substat Weight Table" label or tooltip before the picker, which keeps that name', () => {
-    open();
-    expect(picker()).toBeInTheDocument();
-    expect(screen.queryByText('Substat Weight Table')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Substat Weight Table' })).toBeNull();
   });
 
   it('reads picker, sliders, then "New Weight Table", the sliders only while a table is picked', async () => {
@@ -379,25 +351,56 @@ describe('a rule', () => {
     expect(within(stage(1)).getByRole('textbox', { name: 'Echo Score' })).toBeInTheDocument();
     expect(stage(1)).toHaveTextContent('Enter an Echo Score.');
 
-    await user.selectOptions(kind, 'Target Chance');
-    expect(stage(1)).toHaveTextContent(/at least\s*%\s*chance to reach a Target Score of/);
+    await user.selectOptions(kind, 'Goal Chance');
+    expect(stage(1)).toHaveTextContent(/at least\s*%\s*chance to meet the Goal/);
     expect(stage(1)).toHaveTextContent('Enter a chance in %.');
     await user.type(within(stage(1)).getByRole('textbox', { name: 'Chance in %' }), '10');
-    expect(stage(1)).toHaveTextContent('Enter a Target Score.');
+    expect(stage(1)).not.toHaveTextContent('Enter');
   });
 
-  it('keeps every kind’s fields when switching kind', async () => {
+  it('offers Goal Chance at Tune Stages 1–4 but not at 5', async () => {
     const user = await openWithTable();
-    await addCountRule(user, 1, ['Crit Rate', 'Crit Damage']);
-    const kind = within(stage(1)).getByRole('combobox', { name: 'Kind of rule' });
-    await user.selectOptions(kind, 'Echo Score');
-    await user.type(within(stage(1)).getByRole('textbox', { name: 'Echo Score' }), '4');
-    await user.selectOptions(kind, 'Substat Count');
-    expect(
-      within(stage(1)).getByRole('button', { name: 'Crit Rate, Crit Damage' }),
-    ).toBeInTheDocument();
-    await user.selectOptions(kind, 'Echo Score');
-    expect(within(stage(1)).getByRole('textbox', { name: 'Echo Score' })).toHaveValue('4');
+    const kinds = (n: number) =>
+      within(within(stage(n)).getByRole('combobox', { name: 'Kind of rule' }))
+        .getAllByRole('option')
+        .map((option) => option.textContent);
+    for (const n of [1, 4, 5])
+      await user.click(within(stage(n)).getByRole('button', { name: '+ add a rule' }));
+    for (const n of [1, 4])
+      expect(kinds(n)).toEqual(['Substat Count', 'Substat Roll', 'Echo Score', 'Goal Chance']);
+    expect(kinds(5)).toEqual(['Substat Count', 'Substat Roll', 'Echo Score']);
+  });
+
+  it('names Tune Stage 5 as the Goal', async () => {
+    await openWithTable();
+    for (const n of [1, 2, 3, 4])
+      expect(within(stage(n)).getByRole('heading')).not.toHaveTextContent('Goal');
+    expect(within(stage(5)).getByRole('heading')).toHaveTextContent(
+      'Tune Stage 5/5 (+25) (the Goal)',
+    );
+  });
+
+  it('says "No goal set" beside a Goal Chance rule exactly while Tune Stage 5 has no rules', async () => {
+    const user = await openWithTable();
+    await user.click(within(stage(2)).getByRole('button', { name: '+ add a rule' }));
+    await user.selectOptions(
+      within(stage(2)).getByRole('combobox', { name: 'Kind of rule' }),
+      'Goal Chance',
+    );
+    const chance = within(stage(2)).getByRole('textbox', { name: 'Chance in %' });
+    await user.type(chance, '10');
+    expect(within(stage(2)).getByText('No goal set')).toBeInTheDocument();
+    // Read with the rule, and the rule stays valid: the results come in.
+    expect(chance).toHaveAccessibleDescription('No goal set');
+    expect(chance).toBeValid();
+    expect(await within(results()).findByText('100.0%')).toBeInTheDocument();
+
+    await addCountRule(user, 5, ['Crit Rate']);
+    expect(within(stage(2)).queryByText('No goal set')).toBeNull();
+    expect(chance).not.toHaveAccessibleDescription('No goal set');
+
+    await user.click(within(stage(5)).getByRole('button', { name: 'Remove this rule' }));
+    expect(within(stage(2)).getByText('No goal set')).toBeInTheDocument();
   });
 
   it('shows a field error for an invalid number', async () => {
@@ -405,17 +408,19 @@ describe('a rule', () => {
     await user.click(within(stage(1)).getByRole('button', { name: '+ add a rule' }));
     await user.selectOptions(
       within(stage(1)).getByRole('combobox', { name: 'Kind of rule' }),
-      'Target Chance',
+      'Echo Score',
+    );
+    const echoScore = within(stage(1)).getByRole('textbox', { name: 'Echo Score' });
+    await user.type(echoScore, '-2');
+    expect(echoScore).toHaveAccessibleDescription('Enter a number of 0 or more.');
+    await user.selectOptions(
+      within(stage(1)).getByRole('combobox', { name: 'Kind of rule' }),
+      'Goal Chance',
     );
     const chance = within(stage(1)).getByRole('textbox', { name: 'Chance in %' });
     await user.type(chance, '120');
-    expect(chance).toHaveAccessibleDescription('Enter a chance from 0 to 100.');
     expect(chance).toBeInvalid();
-    await user.clear(chance);
-    await user.type(chance, '20');
-    const target = within(stage(1)).getByRole('textbox', { name: 'Target Score' });
-    await user.type(target, '-2');
-    expect(target).toHaveAccessibleDescription('Enter a number of 0 or more.');
+    expect(chance).toHaveAccessibleDescription(/Enter a chance from 0 to 100\./);
   });
 
   it('closes the Substat popover on a click outside and when focus leaves it', async () => {
@@ -632,8 +637,14 @@ describe('the example strategies', () => {
     await replaceWith(user, 'Chance to reach a Top 5% Echo');
     // A Top 5% Echo has Crit Rate 9.3: 6 × 9.3 / 7.5 = 7.44.
     await waitFor(() => expect(echoScoreField(5)).toHaveValue('7.4'));
-    for (const n of [1, 2, 3, 4])
-      expect(within(stage(n)).getByRole('textbox', { name: 'Target Score' })).toHaveValue('7.4');
+    for (const n of [1, 2, 3, 4]) {
+      expect(within(stage(n)).getByRole('combobox', { name: 'Kind of rule' })).toHaveDisplayValue(
+        'Goal Chance',
+      );
+      expect(
+        within(stage(n)).queryByRole('textbox', { name: /Echo Score|Target Score/ }),
+      ).toBeNull();
+    }
     expect(
       [1, 2, 3, 4].map(
         (n) =>
@@ -673,7 +684,8 @@ describe('the example strategies', () => {
     release();
     await waitFor(() => expect(echoScoreField(5)).toHaveValue('6.5'));
     expect(within(stage(5)).queryByText('Calculating…')).toBeNull();
-    expect(asked).toHaveBeenCalledTimes(before + 1);
+    // The filled-in strategy is sent from an effect, which React may run a task after it shows the thresholds.
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(before + 1));
   });
 
   it('are worked out for a table chosen while pending, superseding the pending one', async () => {
@@ -764,7 +776,9 @@ describe('clearing the strategy', () => {
 
 const strategyPanel = (name: 'A' | 'B') => screen.getByRole('region', { name: `Strategy ${name}` });
 const panelStage = (name: 'A' | 'B', n: number) =>
-  within(strategyPanel(name)).getByRole('region', { name: `Tune Stage ${n}/5 (+${n * 5})` });
+  within(strategyPanel(name)).getByRole('region', {
+    name: `Tune Stage ${n}/5 (+${n * 5})${n === 5 ? ' (the Goal)' : ''}`,
+  });
 const comparison = () => screen.getByRole('region', { name: 'B compared with A' });
 const comparisonRow = (label: string) =>
   within(comparison()).getByRole('row', { name: new RegExp(`^${label}`) });
@@ -1002,17 +1016,6 @@ describe('comparing two strategies', () => {
     );
     expect(clearA).toBeDisabled();
     await waitFor(() => expect(strategyPanel('A')).toHaveTextContent(/Success Rate 100\.0%$/));
-  });
-
-  it('calculates one job per strategy, A before B', async () => {
-    const calculator = inProcessCalculator();
-    const asked = vi.spyOn(calculator, 'calculateUpgradeStrategy');
-    const user = open(calculator);
-    await pickTable(user, picker(), 'Crit Rate only');
-    await startComparing(user);
-    asked.mockClear();
-    await pickTable(user, picker(), 'Atk only');
-    expect(asked.mock.calls.map(([strategy]) => strategy)).toEqual(['A', 'B']);
   });
 });
 

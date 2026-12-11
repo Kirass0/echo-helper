@@ -7,8 +7,10 @@ import { formatNonNegativeNumber } from '../ui/nonNegativeNumber';
 import { loadExample } from './examples';
 import {
   emptyStrategy,
+  GOAL_STAGE_INDEX,
+  isRuleKind,
   newRule,
-  RULE_KIND_NAMES,
+  ruleKindsAt,
   SUBSTAT_COUNTS,
   type RuleDraft,
   type RuleKind,
@@ -27,8 +29,6 @@ export interface UpgradeStrategyState {
 
 /** The `localStorage` key of the Upgrade Strategy entry. */
 export const UPGRADE_STRATEGY_KEY = 'echo-helper.upgrade-strategy';
-
-const RULE_KINDS: ReadonlySet<unknown> = new Set(Object.keys(RULE_KIND_NAMES));
 
 const asArray = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
 
@@ -52,7 +52,7 @@ function salvageText(stored: unknown): string {
  * no option it has (the kind, the count, a value the Substat never rolls) starts as in a new rule. What isn't a rule
  * at all is dropped.
  */
-function salvageRule(stored: unknown): RuleDraft | null {
+function salvageRule(stored: unknown, kinds: readonly RuleKind[]): RuleDraft | null {
   if (!isRecord(stored)) return null;
   const fresh = newRule();
   const { count, substatType: type, minValue } = stored;
@@ -60,21 +60,20 @@ function salvageRule(stored: unknown): RuleDraft | null {
   const rolls = substatType ? possibleRolls(substatType).map((roll) => roll.value) : [];
   return {
     ...fresh,
-    kind: RULE_KINDS.has(stored.kind) ? (stored.kind as RuleKind) : fresh.kind,
+    kind: isRuleKind(stored.kind) && kinds.includes(stored.kind) ? stored.kind : fresh.kind,
     count: SUBSTAT_COUNTS.includes(count as number) ? (count as number) : fresh.count,
     substatTypes: [...new Set(asArray(stored.substatTypes).filter(isSubstatType))],
     substatType,
     minValue: rolls.includes(minValue as number) ? (minValue as number) : (rolls[0] ?? 0),
     echoScoreText: salvageText(stored.echoScoreText),
     chanceText: salvageText(stored.chanceText),
-    targetScoreText: salvageText(stored.targetScoreText),
   };
 }
 
 /** A Tune Stage's Rule Groups: what isn't a rule goes, and so does a Rule Group left without rules. */
-function salvageStage(stored: unknown): StageDraft {
+function salvageStage(stored: unknown, kinds: readonly RuleKind[]): StageDraft {
   return asArray(stored)
-    .map((ruleGroup) => asArray(ruleGroup).flatMap((rule) => salvageRule(rule) ?? []))
+    .map((ruleGroup) => asArray(ruleGroup).flatMap((rule) => salvageRule(rule, kinds) ?? []))
     .filter((rules) => rules.length > 0);
 }
 
@@ -82,16 +81,54 @@ function salvageStage(stored: unknown): StageDraft {
 function salvageStrategy(stored: unknown): StrategyDraft | null {
   if (!isRecord(stored) || !Array.isArray(stored.stages)) return null;
   const stages = stored.stages as readonly unknown[];
-  return { stages: Array.from({ length: MAX_TUNE_STAGE }, (_, i) => salvageStage(stages[i])) };
+  return {
+    stages: Array.from({ length: MAX_TUNE_STAGE }, (_, i) =>
+      salvageStage(stages[i], ruleKindsAt(i + 1)),
+    ),
+  };
+}
+
+/**
+ * Version 1 → 2: the Target Chance rule, with its own Target Score, gave way to Goal Chance. One at Tune Stage 5
+ * becomes an Echo Score rule of its Target Score; one before becomes a Goal Chance rule of the same chance. Nothing
+ * else changes.
+ */
+function targetChanceToGoalChance(stored: unknown): unknown {
+  if (!isRecord(stored) || !Array.isArray(stored.stages)) return stored;
+  const rule = (old: unknown, lastStage: boolean) => {
+    if (!isRecord(old) || old.kind !== 'targetChance') return old;
+    const { targetScoreText, ...kept } = old;
+    return lastStage
+      ? { ...kept, kind: 'echoScore', echoScoreText: targetScoreText }
+      : { ...kept, kind: 'goalChance' };
+  };
+  return {
+    ...stored,
+    stages: stored.stages.map((stage: unknown, i) =>
+      Array.isArray(stage)
+        ? stage.map((ruleGroup: unknown) =>
+            Array.isArray(ruleGroup)
+              ? ruleGroup.map((old: unknown) => rule(old, i === GOAL_STAGE_INDEX))
+              : ruleGroup,
+          )
+        : stage,
+    ),
+  };
 }
 
 export const upgradeStrategyDefinition: EntryDefinition<UpgradeStrategyState> = {
   key: UPGRADE_STRATEGY_KEY,
-  version: 1,
+  version: 2,
   // Only the first visit, with nothing stored, holds "Crit first" (spec §6); an entry that can't be read is reset to
   // an empty strategy, as one that can't be read as a strategy is (spec §12).
   nothingStored: () => ({ table: null, a: loadExample('Crit first').draft, b: null }),
   fallback: () => ({ table: null, a: emptyStrategy(), b: null }),
+  migrations: {
+    1: (data) =>
+      isRecord(data)
+        ? { ...data, a: targetChanceToGoalChance(data.a), b: targetChanceToGoalChance(data.b) }
+        : data,
+  },
   validate: (data) => {
     if (!isRecord(data)) throw new Error('not an Upgrade Strategy');
     return {

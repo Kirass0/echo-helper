@@ -10,8 +10,10 @@ import { usePhoneLayout } from '../ui/usePhoneLayout';
 import {
   addRuleGroup,
   addRule,
+  GOAL_STAGE_INDEX,
   removeRule,
   RULE_KIND_NAMES,
+  ruleKindsAt,
   ruleProblem,
   SUBSTAT_COUNTS,
   updateRule,
@@ -28,8 +30,6 @@ import styles from './StageEditor.module.css';
 
 /** "Tune Stage 2/5 (+10)". */
 export const stageName = (tuneStage: number) => `Tune Stage ${tuneStage}/5 (+${tuneStage * 5})`;
-
-const KINDS = Object.entries(RULE_KIND_NAMES) as [RuleKind, string][];
 
 export interface StageEditorProps {
   draft: StrategyDraft;
@@ -88,6 +88,9 @@ export function StageEditor({
     onChange(next);
   }
 
+  // Without rules at Tune Stage 5 there is no Goal: every Goal Chance rule passes.
+  const noGoal = (draft.stages[GOAL_STAGE_INDEX]?.length ?? 0) === 0;
+
   return (
     <div ref={listRef} className={narrow ? styles.narrow : undefined}>
       {draft.stages.map((boxes, index) => {
@@ -101,6 +104,7 @@ export function StageEditor({
             stale={stale}
             calculating={calculating}
             phone={phone}
+            noGoal={noGoal}
             onAddBox={() =>
               change(addRuleGroup(draft, tuneStage), {
                 kind: 'added',
@@ -143,6 +147,7 @@ function Stage({
   stale,
   calculating,
   phone,
+  noGoal,
   onAddBox,
   onAddRule,
   onRemoveRule,
@@ -155,6 +160,8 @@ function Stage({
   calculating: readonly PendingThreshold[];
   /** Whether the screen is phone width. */
   phone: boolean;
+  /** Whether Tune Stage 5 has no rules, so there is no Goal. */
+  noGoal: boolean;
   onAddBox(): void;
   onAddRule(box: number): void;
   onRemoveRule(box: number, rule: number): void;
@@ -171,6 +178,13 @@ function Stage({
             aria-hidden="true"
           />
           {stageName(tuneStage)}
+          {/* Named "Tune Stage 5/5 (+25) (the Goal)". */}
+          {tuneStage === GOAL_STAGE_INDEX + 1 && (
+            <>
+              {' '}
+              <span className={styles.goal}>(the Goal)</span>
+            </>
+          )}
         </h3>
         <div className={fadedWhen(stale)}>
           <div className={styles.discardBar} aria-hidden="true">
@@ -214,6 +228,8 @@ function Stage({
                         .map(({ field }) => field)}
                       joined={index > 0}
                       phone={phone}
+                      kinds={ruleKindsAt(tuneStage)}
+                      noGoal={noGoal}
                       onRemove={() => onRemoveRule(box, index)}
                       onUpdate={(fields) => onUpdateRule(box, index, fields)}
                     />
@@ -247,6 +263,8 @@ function RuleRow({
   calculating,
   joined,
   phone,
+  kinds,
+  noGoal,
   onRemove,
   onUpdate,
 }: {
@@ -256,21 +274,32 @@ function RuleRow({
   joined: boolean;
   /** Whether the screen is phone width. */
   phone: boolean;
+  /** The kinds its picker offers. */
+  kinds: readonly RuleKind[];
+  /** Whether Tune Stage 5 has no rules, so there is no Goal. */
+  noGoal: boolean;
   onRemove(): void;
   onUpdate(fields: Partial<Omit<RuleDraft, 'id'>>): void;
 }) {
   // A rule waiting for its thresholds isn't unfinished: they come by themselves.
   const problem = calculating.length > 0 ? null : ruleProblem(rule);
   const problemId = useId();
+  const noGoalId = useId();
+  const showNoGoal = rule.kind === 'goalChance' && noGoal;
   const describedBy = (field: RuleProblem['field']) =>
-    problem?.field === field ? problemId : undefined;
+    [
+      problem?.field === field ? problemId : null,
+      field === 'chance' && showNoGoal ? noGoalId : null,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
   const invalid = (field: RuleProblem['field']) => problem?.field === field && problem.invalid;
 
   const numberInput = (
     label: string,
-    field: 'echoScore' | 'chance' | 'targetScore',
+    field: 'echoScore' | 'chance',
     text: string,
-    key: 'echoScoreText' | 'chanceText' | 'targetScoreText',
+    key: 'echoScoreText' | 'chanceText',
   ) =>
     calculating.includes(key as ThresholdField) ? (
       // Empty and faded until the threshold is worked out; "Calculating…" is never announced (spec §15).
@@ -361,12 +390,16 @@ function RuleRow({
         <>at least {numberInput('Echo Score', 'echoScore', rule.echoScoreText, 'echoScoreText')}</>
       );
       break;
-    case 'targetChance':
+    case 'goalChance':
       phrase = (
         <>
           at least {numberInput('Chance in %', 'chance', rule.chanceText, 'chanceText')}% chance to
-          reach a Target Score of{' '}
-          {numberInput('Target Score', 'targetScore', rule.targetScoreText, 'targetScoreText')}
+          meet the Goal
+          {showNoGoal && (
+            <span id={noGoalId} className={styles.noGoal}>
+              No goal set
+            </span>
+          )}
         </>
       );
       break;
@@ -378,9 +411,9 @@ function RuleRow({
       value={rule.kind}
       onChange={(event) => onUpdate({ kind: event.target.value as RuleKind })}
     >
-      {KINDS.map(([kind, label]) => (
+      {kinds.map((kind) => (
         <option key={kind} value={kind}>
-          {label}
+          {RULE_KIND_NAMES[kind]}
         </option>
       ))}
     </select>

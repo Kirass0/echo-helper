@@ -65,11 +65,14 @@ describe('the example strategies', () => {
     });
   });
 
-  it('Chance to reach a Top 5% Echo: a growing chance of its Echo Score, then the Echo Score itself', () => {
-    expect(loadExample('Chance to reach a Top 5% Echo').topPercents).toEqual([0.05]);
+  it('Chance to reach a Top 5% Echo: a growing chance to meet the Goal, a Top 5% Echo Score at 5/5', () => {
+    const loaded = loadExample('Chance to reach a Top 5% Echo');
+    expect(loaded.topPercents).toEqual([0.05]);
+    // Only the stage 5 Echo Score rule waits for the Top 5% Echo Score.
+    expect(loaded.thresholds).toHaveLength(1);
     const chance = (tuneStage: number, minChancePercent: number) => ({
       tuneStage,
-      rules: [{ kind: 'targetChance', minChancePercent, targetScore: 7.4 }],
+      rules: [{ kind: 'goalChance', minChancePercent }],
     });
     expect(loadedWith('Chance to reach a Top 5% Echo', () => 7.44)).toEqual({
       strategy: {
@@ -85,15 +88,14 @@ describe('the example strategies', () => {
   });
 
   it('leave their Top x% thresholds empty until they are worked out', () => {
-    const loaded = loadExample('Chance to reach a Top 5% Echo');
-    expect(finishedStrategy(loaded.draft)).toEqual({ unfinishedStage: 1 });
-    expect(loaded.thresholds).toHaveLength(5);
+    const loaded = loadExample('Double crit, or one great crit roll');
+    expect(finishedStrategy(loaded.draft)).toEqual({ unfinishedStage: 5 });
   });
 
   it('fill only the thresholds of rules still there', () => {
     const loaded = loadExample('Chance to reach a Top 5% Echo');
-    const withoutFirst = removeRule(loaded.draft, 1, 0, 0);
-    const filled = fillThresholds(withoutFirst, loaded, [7.44]);
+    const withoutLast = removeRule(loaded.draft, 5, 0, 0);
+    const filled = fillThresholds(withoutLast, loaded, [7.44]);
     expect(finishedStrategy(filled)).toMatchObject({ strategy: { ruleGroups: { length: 4 } } });
   });
 });

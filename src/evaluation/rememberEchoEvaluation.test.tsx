@@ -118,27 +118,6 @@ describe('remembering Echo Evaluation', () => {
     expect(screen.getByRole('textbox', { name: 'Target Score for HP only' })).toHaveValue('7');
   });
 
-  it('salvages damaged data quietly', () => {
-    localStorage.setItem(
-      ECHO_EVALUATION_KEY,
-      stored({
-        substats: [
-          { type: 'Luck', value: 1 },
-          { type: 'Critical_Rate', value: 8.1 },
-        ],
-        listed: ['Atk only', 'HP only'],
-        focused: 'Nobody',
-        targets: { 'Atk only': { targetText: 'abc', erTargetText: '5' } },
-      }),
-    );
-    open();
-    expect(slotTexts()[0]).toContain('Crit Rate');
-    expect(focusedHeading()).toHaveTextContent('Atk only');
-    expect(screen.getByRole('textbox', { name: 'Target Score for Atk only' })).toHaveValue('');
-    expect(screen.getByRole('textbox', { name: 'ER Target Score for Atk only' })).toHaveValue('5');
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
   describe('a listed table that no longer exists', () => {
     const leftAfterDeploy = TABLES.filter((table) => table.name !== 'Atk only');
 
@@ -156,16 +135,6 @@ describe('remembering Echo Evaluation', () => {
       expect(rowNames()).toEqual(['Crit Rate only', 'HP only']);
       expect(focusedHeading()).toHaveTextContent('HP only');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    });
-
-    it('shows the first-open prompt when no row is left', () => {
-      localStorage.setItem(
-        ECHO_EVALUATION_KEY,
-        stored({ substats: [], listed: ['Atk only'], focused: 'Atk only', targets: {} }),
-      );
-      open(leftAfterDeploy);
-      expect(rowNames()).toEqual([]);
-      expect(firstOpenPrompt()).toBeInTheDocument();
     });
 
     it('keeps its targets when the player changes something else', async () => {

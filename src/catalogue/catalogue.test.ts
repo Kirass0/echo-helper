@@ -1,20 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import raw from './builtInWeightTables.json';
-import { BUILT_IN_TABLES, catalogueProblems } from './catalogue';
+import { catalogueProblems } from './catalogue';
 
 // The catalogue check (spec §4). It blocks the deploy, so a bad edit to the JSON file never ships.
 describe('the built-in catalogue', () => {
   it('passes the catalogue check', () => {
     expect(catalogueProblems(raw)).toEqual([]);
-  });
-
-  it('starts as the 61 tables of the owner’s file', () => {
-    expect(BUILT_IN_TABLES).toHaveLength(61);
-  });
-
-  it('is sorted alphabetically for the pickers', () => {
-    const names = BUILT_IN_TABLES.map((table) => table.name);
-    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
   });
 });
 

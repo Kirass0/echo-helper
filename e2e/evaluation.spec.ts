@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { fitsWhole } from './fitsWhole';
 import { pickTable } from './pickTable';
 
 test.describe('Echo Evaluation', () => {
@@ -268,15 +269,6 @@ test.describe('Echo Evaluation', () => {
     await expect(page.getByRole('heading', { name: 'Electro Rover (subDPS)' })).toBeVisible();
   });
 
-  test('gives the add picker 15em on desktop', async ({ page, isMobile }) => {
-    test.skip(isMobile, 'On a phone the add picker takes the full width.');
-    await page.goto('#evaluation');
-    const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
-    const fontSize = await add.evaluate((input) => parseFloat(getComputedStyle(input).fontSize));
-    const box = await add.boundingBox();
-    expect(box?.width).toBeCloseTo(15 * fontSize, 0);
-  });
-
   test("fits the add picker's prompt text and the longest Built-in name whole beside the magnifier on desktop", async ({
     page,
     isMobile,
@@ -284,17 +276,9 @@ test.describe('Echo Evaluation', () => {
     test.skip(isMobile, 'On a phone the add picker takes the full width.');
     await page.goto('#evaluation');
     const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
-    // Puts the text in as the value for a moment: it fits if the box doesn't overflow.
-    const fits = (text: string) =>
-      add.evaluate((input: HTMLInputElement, value) => {
-        input.value = value;
-        const whole = input.scrollWidth <= input.clientWidth;
-        input.value = '';
-        return whole;
-      }, text);
     await expect(add).toHaveAttribute('placeholder', 'Search or pick…');
-    expect(await fits('Search or pick…')).toBe(true);
-    expect(await fits('Electro Rover (subDPS)')).toBe(true);
+    expect(await fitsWhole(add, 'Search or pick…')).toBe(true);
+    expect(await fitsWhole(add, 'Electro Rover (subDPS)')).toBe(true);
     await pickTable(add, 'Mornye');
     await expect(add).toHaveAttribute('placeholder', 'Search or pick…');
   });

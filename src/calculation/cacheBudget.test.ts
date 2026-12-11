@@ -17,7 +17,10 @@ const evaluation = (table: EchoEvaluationInput['table']): EchoEvaluationInput =>
 });
 const chanceAtSecondStage = {
   table: critRate,
-  strategy: upgradeStrategy([{ tuneStage: 2, rules: [UpgradeRule.targetChance(10, 5)] }]),
+  strategy: upgradeStrategy([
+    { tuneStage: 2, rules: [UpgradeRule.goalChance(10)] },
+    { tuneStage: 5, rules: [UpgradeRule.echoScore(5)] },
+  ]),
 };
 
 /** How many entries this keeps, alone under an unbounded budget. */

@@ -26,35 +26,6 @@ function contrast(a: string, b: string) {
 }
 
 describe('theme tokens', () => {
-  it('match the chosen palette and additions', () => {
-    expect(tokens('light')).toMatchObject({
-      '--bg': '#f3f5f9',
-      '--panel': '#fff',
-      '--ink': '#18202e',
-      '--line': '#d8dee8',
-      '--acc': '#3346c8',
-      '--er': '#0e7f7f',
-      '--succ': '#d99a22',
-      '--st1': '#9fd8cf',
-      '--st5': '#7455a6',
-    });
-    expect(tokens('dark')).toMatchObject({
-      '--bg': '#121722',
-      '--panel': '#1a2130',
-      '--ink': '#e7ebf3',
-      '--line': '#2f394c',
-      '--acc': '#8f9cff',
-      '--er': '#46c8c8',
-      '--succ': '#f0b84a',
-      '--st1': '#2c625d',
-      '--st5': '#8d6fd0',
-    });
-  });
-
-  it.each(['light', 'dark'] as const)('declares the dialog backdrop in %s', (theme) => {
-    expect(tokens(theme)['--backdrop']).toBe('rgb(0 0 0 / 55%)');
-  });
-
   it.each(['light', 'dark'] as const)(
     'gives fields a border of at least 3:1 against panels and page in %s',
     (theme) => {

@@ -13,3 +13,7 @@ The Echo Evaluation and the Upgrade Strategy go through every outcome weighted b
 ## Amendment: the tables may be built in any way
 
 The TypeScript Core is not a structural copy of the C# one. The "Echo Value → chance" tables may use any layout (sorted typed arrays rather than maps keyed by doubles, which was 10–17× faster in a browser) and sum chances in any order. Chance sums then differ from the source in the last bits; the 1e-9 comparisons already absorb that, and the golden fixtures judge results within 1e-9. Echo Values themselves are still computed exactly as the source does, the same per-Substat formula added in the same order, because the tables combine Echo Values by exact equality and a different order would split or merge entries.
+
+## Amendment: Goal Chance replaces Target Chance
+
+The Target Chance rule, with its own Target Score, gave way to the Goal Chance rule (`.scratch/goal-chance-rule/spec.md`): the chance that an Echo, once fully tuned, meets the Goal, the Rule Groups at Tune Stage 5. It is still calculated exactly, not sampled. Its exact table is keyed by the Echo's Substat type set plus the roll digits the Goal's Substat Roll rules read, and lists, ascending, the Echo Score each remaining way to finish needs, so a check is one lookup by Echo Score. The tables of added Echo Scores it is built from are kept between calculations on an unchanged Weight Table; naming other Substat types in the Goal's rules builds new ones.

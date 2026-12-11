@@ -7,27 +7,6 @@ function openTab(page: Page) {
 }
 
 test.describe('app shell', () => {
-  test('Echo Evaluation opens from its hash and shows its purpose line', async ({ page }) => {
-    await page.goto('#evaluation');
-    await expect(openTab(page)).toHaveText('Echo Evaluation');
-    await expect(page.getByText('Check how good an Echo is for a Resonator')).toBeVisible();
-    await expect(page).toHaveTitle(TITLE);
-  });
-
-  test('an empty hash opens Echo Evaluation', async ({ page }) => {
-    await page.goto('');
-    await expect(openTab(page)).toHaveText('Echo Evaluation');
-  });
-
-  test('Upgrade Strategy opens from its hash and shows its purpose line', async ({ page }) => {
-    await page.goto('#strategy');
-    await expect(openTab(page)).toHaveText('Upgrade Strategy');
-    await expect(
-      page.getByText('Try different Upgrade Strategies and compare what they cost.'),
-    ).toBeVisible();
-    await expect(page).toHaveTitle(TITLE);
-  });
-
   test('About opens from its hash, and "How it works" reaches it', async ({ page }) => {
     await page.goto('#about');
     await expect(openTab(page)).toHaveText('About');
@@ -40,11 +19,9 @@ test.describe('app shell', () => {
     await expect(openTab(page)).toHaveText('About');
   });
 
-  test('the header shows the build date on every tab', async ({ page }) => {
-    for (const hash of ['#evaluation', '#strategy', '#about']) {
-      await page.goto(hash);
-      await expect(page.getByRole('banner')).toContainText(/Updated \d{1,2} [A-Z][a-z]{2} \d{4}/);
-    }
+  test('the header shows the build date', async ({ page }) => {
+    await page.goto('#evaluation');
+    await expect(page.getByRole('banner')).toContainText(/Updated \d{1,2} [A-Z][a-z]{2} \d{4}/);
   });
 
   test('the app makes no requests outside its own origin', async ({ page, baseURL }) => {

@@ -61,7 +61,7 @@ A separate, usually lower Target Score that applies only to Echoes that have an 
 
 **Target Chance**:
 The chance that an Echo, once fully tuned, finishes with an Echo Score at or above the Target Score.
-_Avoid_: Chance to reach Target Score
+_Avoid_: Chance to reach Target Score, Goal Chance (a different thing)
 
 **ER Target Chance**:
 The chance that an Echo, once fully tuned, finishes with an Energy Regen Substat and an Echo Score at or above the ER Target Score. Like the ER Top Percent, it is a share of all outcomes, not only those with Energy Regen.
@@ -84,12 +84,19 @@ The Rule Groups for each Tune Stage that decide whether to keep tuning an Echo o
 _Avoid_: Ruleset, Echo Strategy
 
 **Upgrade Rule**:
-One condition checked when an Echo reaches a Tune Stage. If it fails, its Rule Group fails. There are four kinds: Substat Count (at least N Substats from a list), Substat Roll (a specific Substat at or above a value), Echo Score (Echo Score at or above a value), and Target Chance (a Target Chance of at least P percent, for the rule's own Target Score).
-_Avoid_: MustHave, StatValue, MinEchoValue, Chance rule, FullValue rule
+One condition checked when an Echo reaches a Tune Stage. If it fails, its Rule Group fails. There are four kinds: Substat Count (at least N Substats from a list), Substat Roll (a specific Substat at or above a value), Echo Score (Echo Score at or above a value), and Goal Chance (a Goal Chance of at least P percent).
+_Avoid_: MustHave, StatValue, MinEchoValue, Chance rule, FullValue rule, Target Chance rule
 
 **Rule Group**:
 A set of Upgrade Rules at one Tune Stage that must all pass. An Echo keeps tuning past a Tune Stage if any one of its Rule Groups passes, and is discarded there if none does. A Tune Stage without Rule Groups lets every Echo through; a Rule Group always has at least one Upgrade Rule.
 _Avoid_: Ruleset, Alternative, Upgrade Path
+
+**Goal**:
+The Rule Groups at Tune Stage 5 of an Upgrade Strategy: what a player wants a fully tuned Echo to be. An Upgrade Strategy without Rule Groups at Tune Stage 5 has no Goal.
+
+**Goal Chance**:
+The chance that an Echo, once fully tuned, meets the Goal, that is, passes at least one Rule Group at Tune Stage 5. Rule Groups at earlier Tune Stages do not count, so it is not the chance of becoming a Successful Echo. Without a Goal it is 100%.
+_Avoid_: Success Chance, Target Chance
 
 **Discard**:
 Abandoning an Echo partway through tuning. 75% of the EXP and 30% of the Tuners spent on it are refunded; Shell Credits are not.

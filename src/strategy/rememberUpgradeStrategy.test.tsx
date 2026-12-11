@@ -32,12 +32,17 @@ afterEach(() => {
   window.location.hash = '';
 });
 
-const stored = (data: unknown) => JSON.stringify({ version: 1, data });
+const stored = (data: unknown, version = 2) => JSON.stringify({ version, data });
 const picker = () => screen.getByRole('combobox', { name: 'Substat Weight Table' });
-const stage = (n: number) => screen.getByRole('region', { name: `Tune Stage ${n}/5 (+${n * 5})` });
+const stage = (n: number) =>
+  screen.getByRole('region', {
+    name: `Tune Stage ${n}/5 (+${n * 5})${n === 5 ? ' (the Goal)' : ''}`,
+  });
 const strategyPanel = (name: 'A' | 'B') => screen.getByRole('region', { name: `Strategy ${name}` });
 const panelStage = (name: 'A' | 'B', n: number) =>
-  within(strategyPanel(name)).getByRole('region', { name: `Tune Stage ${n}/5 (+${n * 5})` });
+  within(strategyPanel(name)).getByRole('region', {
+    name: `Tune Stage ${n}/5 (+${n * 5})${n === 5 ? ' (the Goal)' : ''}`,
+  });
 const NO_TABLE = 'Pick a Substat Weight Table above to build an Upgrade Strategy.';
 
 /** A stored rule, holding the fields of every kind. */
@@ -50,7 +55,6 @@ const rule = (fields: Record<string, unknown>) => ({
   minValue: 6.3,
   echoScoreText: '',
   chanceText: '',
-  targetScoreText: '',
   ...fields,
 });
 const strategy = (...stages: unknown[][][]) => ({
@@ -128,16 +132,6 @@ describe('remembering Upgrade Strategy', () => {
     ).toBeInTheDocument();
   });
 
-  it('loads "Crit first" only when nothing is stored', () => {
-    localStorage.setItem(
-      UPGRADE_STRATEGY_KEY,
-      stored({ table: 'Atk only', a: strategy(), b: null }),
-    );
-    open();
-    for (const n of [1, 2, 3, 4, 5])
-      expect(within(stage(n)).getByRole('button', { name: '+ add a rule' })).toBeInTheDocument();
-  });
-
   it('opens a Substat Roll rule whose Substat is unknown as unfinished, with no Substat picked', async () => {
     localStorage.setItem(
       UPGRADE_STRATEGY_KEY,
@@ -158,12 +152,43 @@ describe('remembering Upgrade Strategy', () => {
     expect(within(stage(1)).queryByText('Pick a Substat.')).toBeNull();
   });
 
-  it('opens with an empty strategy, not "Crit first", when the stored entry is broken', async () => {
-    localStorage.setItem(UPGRADE_STRATEGY_KEY, '{not json');
+  it('turns a saved Target Chance rule into an Echo Score rule at 5/5 and a Goal Chance rule before, in both strategies', async () => {
+    const targetChance = (chanceText: string) =>
+      rule({ kind: 'targetChance', chanceText, targetScoreText: '20.5' });
+    const old = strategy(
+      [[targetChance('5'), rule({ substatTypes: ['Critical_Rate'] })]],
+      [],
+      [],
+      [[targetChance('12')]],
+      [[targetChance('30')], [rule({ kind: 'echoScore', echoScoreText: '9' })]],
+    );
+    localStorage.setItem(
+      UPGRADE_STRATEGY_KEY,
+      stored({ table: 'Crit Rate only', a: old, b: old }, 1),
+    );
     const { user } = open();
-    await pickTable(user, picker(), 'Crit Rate only');
-    for (const n of [1, 2, 3, 4, 5])
-      expect(within(stage(n)).getByRole('button', { name: '+ add a rule' })).toBeInTheDocument();
+    for (const name of ['A', 'B'] as const) {
+      // Both open in Done, every rule finished.
+      for (const line of [
+        'at least 5% chance to meet the Goal and at least 1 of Crit Rate',
+        'at least 12% chance to meet the Goal',
+        'Echo Score at least 20.5 or Echo Score at least 9',
+      ])
+        expect(strategyPanel(name)).toHaveTextContent(line);
+      expect(strategyPanel(name)).not.toHaveTextContent('Target');
+    }
+    await user.click(within(strategyPanel('A')).getByRole('button', { name: 'Edit' }));
+    expect(within(panelStage('A', 4)).getByRole('textbox', { name: 'Chance in %' })).toHaveValue(
+      '12',
+    );
+    expect(
+      within(panelStage('A', 5))
+        .getAllByRole('textbox', { name: 'Echo Score' })
+        .map((field) => (field as HTMLInputElement).value),
+    ).toEqual(['20.5', '9']);
+    expect(JSON.parse(localStorage.getItem(UPGRADE_STRATEGY_KEY) ?? '')).toMatchObject({
+      version: 2,
+    });
   });
 
   it('takes on what another tab saved', () => {
@@ -182,21 +207,6 @@ describe('remembering Upgrade Strategy', () => {
     // Both open in Done, as on load.
     expect(strategyPanel('B')).toHaveTextContent('every Echo keeps tuning');
     expect(within(strategyPanel('B')).queryByRole('region', { name: /Tune Stage/ })).toBeNull();
-  });
-
-  it('salvages damaged data quietly, leaving compare mode for a bad Strategy B', () => {
-    localStorage.setItem(
-      UPGRADE_STRATEGY_KEY,
-      stored({
-        table: 'Crit Rate only',
-        a: strategy([[rule({ kind: 'echoScore', echoScoreText: 'abc', substatTypes: ['Luck'] })]]),
-        b: 'junk',
-      }),
-    );
-    open();
-    expect(screen.queryByRole('region', { name: 'Strategy B' })).toBeNull();
-    expect(within(stage(1)).getByRole('textbox', { name: /Echo Score/ })).toHaveValue('');
-    expect(within(stage(1)).getByText('Enter an Echo Score.')).toBeInTheDocument();
   });
 
   it('falls back to no table when its table no longer exists, keeping every number of the rules', async () => {

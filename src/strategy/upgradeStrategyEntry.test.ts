@@ -7,7 +7,7 @@ import {
   type UpgradeStrategyState,
 } from './upgradeStrategyEntry';
 
-const loadFrom = (data: unknown) => loadRaw(JSON.stringify({ version: 1, data }));
+const loadFrom = (data: unknown) => loadRaw(JSON.stringify({ version: 2, data }));
 
 /** Loads the entry from this stored text, or from nothing stored. */
 function loadRaw(raw: string | null) {
@@ -33,7 +33,6 @@ const rule = (fields: Partial<RuleDraft> = {}): RuleDraft => ({
   minValue: 6.3,
   echoScoreText: '',
   chanceText: '',
-  targetScoreText: '',
   ...fields,
 });
 
@@ -67,7 +66,7 @@ describe('the Upgrade Strategy entry', () => {
     for (const raw of [
       '{not json',
       JSON.stringify({ version: 0, data: {} }),
-      JSON.stringify({ version: 2, data: {} }),
+      JSON.stringify({ version: 3, data: {} }),
     ]) {
       const loaded = loadRaw(raw);
       expect(loaded.a.stages).toEqual(empty);
@@ -82,7 +81,7 @@ describe('the Upgrade Strategy entry', () => {
       a: strategy(
         [[rule({ kind: 'echoScore', echoScoreText: '12.5', substatTypes: [] })]],
         [],
-        [[rule(), rule({ kind: 'targetChance', chanceText: '30', targetScoreText: '' })]],
+        [[rule(), rule({ kind: 'goalChance', chanceText: '30' })]],
       ),
       b: strategy([], [[rule({ kind: 'substatRoll', substatType: 'Atk_Percent', minValue: 7.9 })]]),
     };
@@ -138,23 +137,24 @@ describe('the Upgrade Strategy entry', () => {
       a: strategy([
         [
           {
-            ...rule({ kind: 'targetChance' }),
+            ...rule({ kind: 'goalChance' }),
             count: 'two' as never,
-            echoScoreText: 'abc',
+            echoScoreText: '-1',
             chanceText: 150 as never,
-            targetScoreText: '-1',
+            substatTypes: [],
           },
+          rule({ kind: 'echoScore', echoScoreText: 'abc' }),
         ],
       ]),
       b: null,
     });
     expect(firstRule(loaded.a)).toMatchObject({
-      kind: 'targetChance',
+      kind: 'goalChance',
       count: 1,
-      echoScoreText: '',
+      echoScoreText: '-1',
       chanceText: '150',
-      targetScoreText: '-1',
     });
+    expect(loaded.a.stages[0]?.[0]?.[1]).toMatchObject({ echoScoreText: '' });
   });
 
   it('starts a rule of no known kind as a new rule’s kind, keeping its fields; drops what is not a rule, and a box left without rules', () => {
@@ -168,6 +168,22 @@ describe('the Upgrade Strategy entry', () => {
       kind: 'substatCount',
       substatTypes: ['Critical_Rate'],
     });
+  });
+
+  it('starts a Goal Chance rule at Tune Stage 5 as a new rule’s kind, keeping its fields', () => {
+    const loaded = loadFrom({
+      table: null,
+      a: strategy(
+        [[rule({ kind: 'goalChance', chanceText: '5' })]],
+        [],
+        [],
+        [],
+        [[rule({ kind: 'goalChance', chanceText: '5' })]],
+      ),
+      b: null,
+    });
+    expect(firstRule(loaded.a)).toMatchObject({ kind: 'goalChance' });
+    expect(loaded.a.stages[4]?.[0]?.[0]).toMatchObject({ kind: 'substatCount', chanceText: '5' });
   });
 
   it('keeps five Tune Stages, emptying one that is not a list', () => {

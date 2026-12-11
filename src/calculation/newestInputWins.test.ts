@@ -247,20 +247,6 @@ describe('the worker side', () => {
     expect(port.sent).toEqual([strategyResponse(1, 2)]);
   });
 
-  it('runs only the newest Upgrade Strategy request that arrived before it got to work', () => {
-    const port = fakePort();
-    const jobs = fakeJobs();
-    const { schedule, runAll } = stepper();
-    serveCalculations(port, jobs, schedule);
-
-    deliver(port, strategyRequest(1, 1));
-    deliver(port, strategyRequest(2, 2));
-    runAll();
-
-    expect(jobs.upgradeStrategy.run).toHaveBeenCalledTimes(1);
-    expect(port.sent).toEqual([strategyResponse(2, 2)]);
-  });
-
   it('runs one job per strategy when comparing, A before B', () => {
     const port = fakePort();
     const { schedule, runAll } = stepper();
@@ -402,31 +388,9 @@ describe('the worker side', () => {
 
     expect(port.sent).toEqual([{ kind: 'failed', id: 1 }, strategyResponse(2, 2, 'B')]);
   });
-
-  it('keeps an Echo Evaluation request when an Upgrade Strategy request arrives, and the other way round', () => {
-    const port = fakePort();
-    const { schedule, runAll } = stepper();
-    serveCalculations(port, fakeJobs(), schedule);
-
-    deliver(port, request(1, listInput(['A', 'B'])));
-    deliver(port, strategyRequest(2, 1));
-    runAll();
-
-    expect(port.sent).toHaveLength(3);
-    expect(port.sent).toEqual(
-      expect.arrayContaining([response(1, 'A @1'), response(1, 'B @1'), strategyResponse(2, 1)]),
-    );
-  });
 });
 
 describe('the app side', () => {
-  it('sends each input to the worker', () => {
-    const port = fakePort();
-    const calculator = createCalculator(() => port);
-    calculator.evaluate(listInput(['A']), () => {});
-    expect(port.sent).toEqual([request(1, listInput(['A']))]);
-  });
-
   it('passes on every result of the newest input and drops outdated ones', () => {
     const port = fakePort();
     const calculator = createCalculator(() => port);

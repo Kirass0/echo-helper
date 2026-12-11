@@ -33,6 +33,23 @@
   margin: 0 0 6px;
 }
 
+/*
+ * "(the Goal)" with Tune Stage 5's name, muted, so the stage keeps reading as a Tune Stage: on a line of its own in
+ * the 180px name column, on the name's line where there is room (compare mode, phone).
+ */
+.goal {
+  display: block;
+  /* Under the name, past the 9px dot and its 7px margin. */
+  padding-left: 16px;
+  color: var(--mute);
+  font-weight: normal;
+}
+
+.narrow .goal {
+  display: inline;
+  padding-left: 0;
+}
+
 .dot {
   display: inline-block;
   width: 9px;
@@ -101,6 +118,12 @@
   border-radius: var(--radius-s);
   padding: 6px 8px;
   margin: 2px 0;
+}
+
+/* Beside a Goal Chance rule while Tune Stage 5 has no rules: the rule is fine, it just filters nothing. */
+.noGoal {
+  color: var(--mute);
+  font-size: 0.86em;
 }
 
 .problem {
@@ -216,6 +239,11 @@
 /* On a phone: each stage's name and Discard Rate above its rules; a rule's first line holds "and", the kind picker and
    × at the right edge, its phrase wrapping below (spec §14). */
 @media (max-width: 600px) {
+  .goal {
+    display: inline;
+    padding-left: 0;
+  }
+
   .stage {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;

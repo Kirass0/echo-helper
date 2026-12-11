@@ -39,12 +39,9 @@ describe('unfinished and invalid rules', () => {
     expect(ruleProblem(rule({ kind: 'echoScore', echoScoreText: '' }))?.message).toBe(
       'Enter an Echo Score.',
     );
-    expect(
-      ruleProblem(rule({ kind: 'targetChance', chanceText: '', targetScoreText: '20' }))?.message,
-    ).toBe('Enter a chance in %.');
-    expect(
-      ruleProblem(rule({ kind: 'targetChance', chanceText: '5', targetScoreText: ' ' }))?.message,
-    ).toBe('Enter a Target Score.');
+    expect(ruleProblem(rule({ kind: 'goalChance', chanceText: '' }))?.message).toBe(
+      'Enter a chance in %.',
+    );
   });
 
   it('has a field error for an invalid number instead', () => {
@@ -56,23 +53,20 @@ describe('unfinished and invalid rules', () => {
     expect(ruleProblem(rule({ kind: 'echoScore', echoScoreText: 'abc' }))?.message).toBe(
       'Enter a number of 0 or more.',
     );
-    expect(
-      ruleProblem(rule({ kind: 'targetChance', chanceText: '101', targetScoreText: '20' })),
-    ).toEqual({ field: 'chance', message: 'Enter a chance from 0 to 100.', invalid: true });
-    expect(
-      ruleProblem(rule({ kind: 'targetChance', chanceText: '-3', targetScoreText: '20' }))?.message,
-    ).toBe('Enter a chance from 0 to 100.');
-    expect(
-      ruleProblem(rule({ kind: 'targetChance', chanceText: '50', targetScoreText: 'x' })),
-    ).toEqual({ field: 'targetScore', message: 'Enter a number of 0 or more.', invalid: true });
+    expect(ruleProblem(rule({ kind: 'goalChance', chanceText: '101' }))).toEqual({
+      field: 'chance',
+      message: 'Enter a chance from 0 to 100.',
+      invalid: true,
+    });
+    expect(ruleProblem(rule({ kind: 'goalChance', chanceText: '-3' }))?.message).toBe(
+      'Enter a chance from 0 to 100.',
+    );
   });
 
   it('allows impossible rules', () => {
     expect(ruleProblem(rule({ count: 5, substatTypes: ['Critical_Rate'] }))).toBeNull();
     expect(ruleProblem(rule({ kind: 'echoScore', echoScoreText: '9999' }))).toBeNull();
-    expect(
-      ruleProblem(rule({ kind: 'targetChance', chanceText: '100', targetScoreText: '0' })),
-    ).toBeNull();
+    expect(ruleProblem(rule({ kind: 'goalChance', chanceText: '100' }))).toBeNull();
     expect(ruleProblem(rule({ kind: 'substatRoll' }))).toBeNull();
   });
 
@@ -96,8 +90,8 @@ describe('the finished strategy', () => {
           ],
         ],
         [],
+        [[rule({ kind: 'goalChance', chanceText: '12.5' })]],
         [],
-        [[rule({ kind: 'targetChance', chanceText: '12.5', targetScoreText: '20' })]],
       ],
     };
     expect(finishedStrategy(draft)).toEqual({
@@ -120,10 +114,7 @@ describe('the finished strategy', () => {
               { kind: 'echoScore', minEchoScore: 4.5 },
             ],
           },
-          {
-            tuneStage: 5,
-            rules: [{ kind: 'targetChance', minChancePercent: 12.5, targetScore: 20 }],
-          },
+          { tuneStage: 4, rules: [{ kind: 'goalChance', minChancePercent: 12.5 }] },
         ],
       },
     });
@@ -196,10 +187,10 @@ describe('a Tune Stage’s summary', () => {
       stageSummary([
         [
           rule({ kind: 'echoScore', echoScoreText: '11.8' }),
-          rule({ kind: 'targetChance', chanceText: '5', targetScoreText: '7.4' }),
+          rule({ kind: 'goalChance', chanceText: '5' }),
         ],
       ]),
-    ).toBe('Echo Score at least 11.8 and at least 5% chance to reach a Target Score of 7.4');
+    ).toBe('Echo Score at least 11.8 and at least 5% chance to meet the Goal');
   });
 
   it('reads "every Echo keeps tuning" for an empty stage', () => {

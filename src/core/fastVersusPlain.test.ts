@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   Echo,
-  FinishingTableCache,
+  AddedEchoScoreCache,
   MAX_TUNE_STAGE,
   SUBSTAT_TYPES,
   UpgradeRule,
@@ -145,27 +145,33 @@ describe('the fast Core agrees with the plain reference', () => {
     },
   );
 
-  // One test per strategy; the finishing table caches are shared by the strategies on one Weight Table.
+  // One test per strategy; the fast Core's finishing table cache is shared by the strategies on one Weight Table.
   const strategyCases = tables.flatMap((table, i) => {
     const random = seededRandom(300 + i);
     const best = plain.finishingEchoScores(new Echo(), table).outcomes.at(-1)!.score;
-    const caches = { fast: new FinishingTableCache(), plain: new plain.FinishingTableCache() };
+    const cache = new AddedEchoScoreCache();
     return randomStrategies(random, best, RULE_KINDS[i % RULE_KINDS.length]!).map(
-      (strategy, j) => [`${table.name}, strategy ${j}`, table, strategy, caches] as const,
+      (strategy, j) => [`${table.name}, strategy ${j}`, table, strategy, cache] as const,
     );
   });
-  it.each(strategyCases)('Upgrade Strategy on %s', (_, table, strategy, caches) => {
-    expect(
-      upgradeStrategyDifferences(
-        calculateUpgradeStrategy(strategy, table, { cache: caches.fast }),
-        plain.calculateUpgradeStrategy(strategy, table, { cache: caches.plain }),
-        TOLERANCE,
-      ),
-    ).toEqual([]);
-  });
+  it.each(strategyCases)(
+    'Upgrade Strategy on %s',
+    (_, table, strategy, cache) => {
+      expect(
+        upgradeStrategyDifferences(
+          calculateUpgradeStrategy(strategy, table, { cache }),
+          plain.calculateUpgradeStrategy(strategy, table),
+          TOLERANCE,
+        ),
+      ).toEqual([]);
+    },
+    // The plain reference takes a few seconds on some Goal Chance strategies, going through every way to finish.
+    30_000,
+  );
 
   // With many types weighted, a fresh Echo has millions of distinct Echo Scores, too many for the plain reference: the
-  // finishing tables start at Tune Stage 2, and the strategies' rules stop at Tune Stage 3.
+  // finishing tables start at Tune Stage 2, and the strategies' rules stop at Tune Stage 3 but for a Goal that doesn't
+  // read the Echo Score.
   it.each(manyTypeTables.map((table, i) => [table.name, table, i] as const))(
     'finishing tables and Echo Evaluation from Tune Stage 2 on %s',
     (_, table, i) => {
@@ -194,7 +200,7 @@ describe('the fast Core agrees with the plain reference', () => {
   );
 
   it.each(manyTypeTables.map((table, i) => [table.name, table, i] as const))(
-    'Upgrade Strategy with rules of every kind at Tune Stages 2 and 3 on %s',
+    'Upgrade Strategy with rules of every kind at Tune Stages 2 and 3, and a Goal, on %s',
     (_, table, i) => {
       const random = seededRandom(600 + i);
       const best = finishingEchoScores(new Echo(), table).scores.at(-1)!;
@@ -207,8 +213,9 @@ describe('the fast Core agrees with the plain reference', () => {
           ],
         },
         { tuneStage: 2, rules: [UpgradeRule.substatRoll('Critical_Rate', 8.1)] },
-        { tuneStage: 3, rules: [UpgradeRule.targetChance(5 + random.nextInt(20), best * 0.55)] },
+        { tuneStage: 3, rules: [UpgradeRule.goalChance(5 + random.nextInt(20))] },
         { tuneStage: 3, rules: [UpgradeRule.echoScore(best * 0.35)] },
+        { tuneStage: 5, rules: [UpgradeRule.substatCount(2, 'Critical_Rate', 'Critical_Damage')] },
       ]);
       const fast = calculateUpgradeStrategy(strategy, table);
       expect(fast.successRate).toBeGreaterThan(0);
@@ -246,11 +253,12 @@ function byScore(outcomes: readonly FinishingOutcome[]): FinishingOutcome[] {
   return combined;
 }
 
-const RULE_KINDS = ['substatCount', 'substatRoll', 'echoScore', 'targetChance'] as const;
+const GOAL_KINDS = ['substatCount', 'substatRoll', 'echoScore'] as const;
+const RULE_KINDS = [...GOAL_KINDS, 'goalChance'] as const;
 
 /**
- * The empty strategy, one with random rules of one kind only, one with Target Chance rules only (their thresholds are
- * the easiest to get subtly wrong), and one with random rules of any kind.
+ * The empty strategy, one with random rules of one kind only, two with Goal Chance rules and a random Goal (their
+ * thresholds are the easiest to get subtly wrong), and one with random rules of any kind.
  */
 function randomStrategies(random: RandomSource, bestScore: number, kind: UpgradeRule['kind']) {
   const ruleOfKind = (kind: UpgradeRule['kind'], tuneStage: number): UpgradeRule => {
@@ -269,28 +277,40 @@ function randomStrategies(random: RandomSource, bestScore: number, kind: Upgrade
       }
       case 'echoScore':
         return UpgradeRule.echoScore(bestScore * share * 0.6);
-      case 'targetChance':
-        return UpgradeRule.targetChance(random.nextInt(60), bestScore * (0.3 + share * 0.4));
+      case 'goalChance':
+        // A Goal Chance rule can't be part of the Goal.
+        return tuneStage === MAX_TUNE_STAGE
+          ? ruleOfKind(pick(random, GOAL_KINDS), tuneStage)
+          : UpgradeRule.goalChance(random.nextInt(60));
     }
   };
+  const ruleGroupsAt = (tuneStage: number, kind: () => UpgradeRule['kind']): RuleGroup[] =>
+    Array.from({ length: 1 + random.nextInt(2) }, () => ({
+      tuneStage,
+      rules: Array.from({ length: 1 + random.nextInt(2) }, () => ruleOfKind(kind(), tuneStage)),
+    }));
   const randomStrategy = (onlyKind?: UpgradeRule['kind']) => {
     const groups: RuleGroup[] = [];
     // One to two Rule Groups, of one or two rules, at each of some Tune Stages; at least one.
     for (let tuneStage = 1; tuneStage <= MAX_TUNE_STAGE; tuneStage++) {
       if (random.nextInt(2) === 0 && (groups.length > 0 || tuneStage < MAX_TUNE_STAGE)) continue;
-      for (let group = 0; group <= random.nextInt(2); group++) {
-        const rules = Array.from({ length: 1 + random.nextInt(2) }, () =>
-          ruleOfKind(onlyKind ?? pick(random, RULE_KINDS), tuneStage),
-        );
-        groups.push({ tuneStage, rules });
-      }
+      groups.push(...ruleGroupsAt(tuneStage, () => onlyKind ?? pick(random, RULE_KINDS)));
     }
     return upgradeStrategy(groups);
+  };
+  // Goal Chance rules at one or two of Tune Stages 1 to 4, and a Goal of rules of any other kind.
+  const goalChanceStrategy = () => {
+    const stages = shuffled(random, [1, 2, 3, 4]).slice(0, 1 + random.nextInt(2));
+    return upgradeStrategy([
+      ...stages.flatMap((tuneStage) => ruleGroupsAt(tuneStage, () => 'goalChance')),
+      ...ruleGroupsAt(MAX_TUNE_STAGE, () => pick(random, GOAL_KINDS)),
+    ]);
   };
   return [
     upgradeStrategy([]),
     randomStrategy(kind),
-    randomStrategy('targetChance'),
+    goalChanceStrategy(),
+    goalChanceStrategy(),
     randomStrategy(),
   ];
 }

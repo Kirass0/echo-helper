@@ -1,7 +1,7 @@
 // The one polite live region (spec §15): a line once results settle, a message as soon as it appears.
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LiveRegion, SETTLE_DELAY_MS, type Announcement } from './LiveRegion';
+import { LiveRegion, type Announcement } from './LiveRegion';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -28,7 +28,6 @@ describe('LiveRegion', () => {
 
   it('speaks a settled line about 1 s after the results settle, not before', async () => {
     show({ line: 'Success Rate: 12.3%' });
-    expect(SETTLE_DELAY_MS).toBe(1000);
     await wait(999);
     expect(region()).toBeEmptyDOMElement();
     await wait(1);

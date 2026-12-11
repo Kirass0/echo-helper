@@ -8,9 +8,13 @@ const critRate = { name: 'Crit Rate', weights: { Critical_Rate: 6 } };
 const critAtFirstStage = upgradeStrategy([
   { tuneStage: 1, rules: [UpgradeRule.substatCount(1, 'Critical_Rate')] },
 ]);
-const chanceAtSecondStage = (minChancePercent: number, targetScore: number) =>
+const chanceAtSecondStage = (minChancePercent: number, minEchoScore: number) =>
   upgradeStrategy([
-    { tuneStage: 2, rules: [UpgradeRule.targetChance(minChancePercent, targetScore)] },
+    { tuneStage: 2, rules: [UpgradeRule.goalChance(minChancePercent)] },
+    {
+      tuneStage: 5,
+      rules: [UpgradeRule.substatRoll('Critical_Rate', 8.1), UpgradeRule.echoScore(minEchoScore)],
+    },
   ]);
 
 describe('an Upgrade Strategy job', () => {
@@ -22,7 +26,7 @@ describe('an Upgrade Strategy job', () => {
     expect(result.costPerSuccessfulEcho?.echoes).toBeCloseTo(13, 9);
   });
 
-  it('rebuilds no finishing tables for threshold and rule edits on an unchanged table', () => {
+  it('rebuilds no finishing tables for Goal Chance and Goal threshold edits, or a rename, on unchanged weights', () => {
     const jobs = createUpgradeStrategyJobs();
     jobs.run({ strategy: chanceAtSecondStage(10, 5), table: critRate });
     const built = jobs.built.finishingTables;
@@ -30,6 +34,7 @@ describe('an Upgrade Strategy job', () => {
 
     jobs.run({ strategy: chanceAtSecondStage(25, 5), table: critRate });
     jobs.run({ strategy: chanceAtSecondStage(25, 7.5), table: critRate });
+    jobs.run({ strategy: chanceAtSecondStage(25, 7.5), table: { ...critRate, name: 'Renamed' } });
     expect(jobs.built.finishingTables).toBe(built);
   });
 

@@ -1,6 +1,6 @@
 // Runs inside the calculation worker: the only place the app calls Core.
 import {
-  FinishingTableCache,
+  AddedEchoScoreCache,
   calculateUpgradeStrategy,
   substatWeightTable,
   type SubstatWeightTable,
@@ -16,14 +16,14 @@ export interface UpgradeStrategyJobs {
 }
 
 /**
- * Keeps the finishing tables of the latest Weight Table's weights, so threshold and rule edits on an unchanged table
- * rebuild none of them; another table's weights start afresh. They count toward the worker's cache budget, and as the
+ * Keeps the added Echo Score tables of the latest Weight Table's weights, so threshold edits on an unchanged table, and
+ * rule edits that keep the Substat types the Goal names, rebuild none of them; another table's weights start afresh. They count toward the worker's cache budget, and as the
  * current table's they are never evicted.
  */
 export function createUpgradeStrategyJobs({
   cacheBudget = createCacheBudget(),
 }: { cacheBudget?: CacheBudget } = {}): UpgradeStrategyJobs {
-  let kept: { weightsKey: string; table: SubstatWeightTable; cache: FinishingTableCache } | null =
+  let kept: { weightsKey: string; table: SubstatWeightTable; cache: AddedEchoScoreCache } | null =
     null;
   let builtBefore = 0;
 
@@ -38,7 +38,7 @@ export function createUpgradeStrategyJobs({
         kept = {
           weightsKey,
           table: substatWeightTable(table.name, table.weights),
-          cache: new FinishingTableCache(),
+          cache: new AddedEchoScoreCache(),
         };
       }
       const { cache } = kept;

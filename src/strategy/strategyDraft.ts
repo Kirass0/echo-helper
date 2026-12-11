@@ -12,8 +12,23 @@ export const RULE_KIND_NAMES: Readonly<Record<RuleKind, string>> = {
   substatCount: 'Substat Count',
   substatRoll: 'Substat Roll',
   echoScore: 'Echo Score',
-  targetChance: 'Target Chance',
+  goalChance: 'Goal Chance',
 };
+
+const RULE_KINDS = Object.keys(RULE_KIND_NAMES) as RuleKind[];
+
+export const isRuleKind = (value: unknown): value is RuleKind =>
+  (RULE_KINDS as readonly unknown[]).includes(value);
+
+/**
+ * The kinds a rule at this Tune Stage can be, in the picker's order. At Tune Stage 5 a Goal Chance rule would refer to
+ * itself: the Goal is that stage's rules.
+ */
+export const ruleKindsAt = (tuneStage: number): readonly RuleKind[] =>
+  tuneStage === MAX_TUNE_STAGE ? RULE_KINDS.filter((kind) => kind !== 'goalChance') : RULE_KINDS;
+
+/** The index in a draft's stages of Tune Stage 5, whose Rule Groups are the Goal. */
+export const GOAL_STAGE_INDEX = MAX_TUNE_STAGE - 1;
 
 /** One rule as edited: its kind, and the fields of every kind. Number fields are the text typed. */
 export interface RuleDraft {
@@ -31,9 +46,8 @@ export interface RuleDraft {
   readonly minValue: number;
   /** Echo Score: at least this. */
   readonly echoScoreText: string;
-  /** Target Chance: at least `chanceText`% chance to reach a Target Score of `targetScoreText`. */
+  /** Goal Chance: at least `chanceText`% chance to meet the Goal, the rules at Tune Stage 5. */
   readonly chanceText: string;
-  readonly targetScoreText: string;
 }
 
 /**
@@ -72,13 +86,12 @@ export function newRule(): RuleDraft {
     minValue: lowestValue('Critical_Rate'),
     echoScoreText: '',
     chanceText: '',
-    targetScoreText: '',
   };
 }
 
 /** Why a rule is unfinished: the field to blame, its message, and whether it holds an invalid number or nothing. */
 export interface RuleProblem {
-  readonly field: 'substatTypes' | 'substatType' | 'echoScore' | 'chance' | 'targetScore';
+  readonly field: 'substatTypes' | 'substatType' | 'echoScore' | 'chance';
   readonly message: string;
   readonly invalid: boolean;
 }
@@ -98,11 +111,8 @@ export function ruleProblem(rule: RuleDraft): RuleProblem | null {
         : { field: 'substatType', message: 'Pick a Substat.', invalid: false };
     case 'echoScore':
       return scoreProblem(rule.echoScoreText, 'echoScore', 'Enter an Echo Score.');
-    case 'targetChance':
-      return (
-        chanceProblem(rule.chanceText) ??
-        scoreProblem(rule.targetScoreText, 'targetScore', 'Enter a Target Score.')
-      );
+    case 'goalChance':
+      return chanceProblem(rule.chanceText);
   }
 }
 
@@ -136,12 +146,8 @@ function upgradeRule(rule: RuleDraft): UpgradeRule {
       return { kind: 'substatRoll', substatType: rule.substatType, minValue: rule.minValue };
     case 'echoScore':
       return { kind: 'echoScore', minEchoScore: number(rule.echoScoreText) };
-    case 'targetChance':
-      return {
-        kind: 'targetChance',
-        minChancePercent: number(rule.chanceText),
-        targetScore: number(rule.targetScoreText),
-      };
+    case 'goalChance':
+      return { kind: 'goalChance', minChancePercent: number(rule.chanceText) };
   }
 }
 
@@ -239,8 +245,8 @@ function ruleSummary(rule: RuleDraft): string {
       return `${rule.substatType ? SUBSTAT_NAMES[rule.substatType] : '…'} at least ${rule.minValue}`;
     case 'echoScore':
       return `Echo Score at least ${fieldText(rule.echoScoreText)}`;
-    case 'targetChance':
-      return `at least ${fieldText(rule.chanceText)}% chance to reach a Target Score of ${fieldText(rule.targetScoreText)}`;
+    case 'goalChance':
+      return `at least ${fieldText(rule.chanceText)}% chance to meet the Goal`;
   }
 }
 

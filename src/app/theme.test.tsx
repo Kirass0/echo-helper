@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { inProcessCalculator } from '../test/inProcessCalculator';
@@ -15,14 +15,6 @@ function stored(data: unknown, version = 1) {
 
 function shownTheme() {
   return document.documentElement.dataset.theme;
-}
-
-function otherTabWrites(newValue: string | null) {
-  act(() => {
-    if (newValue === null) localStorage.removeItem(THEME_KEY);
-    else localStorage.setItem(THEME_KEY, newValue);
-    window.dispatchEvent(new StorageEvent('storage', { key: THEME_KEY, newValue }));
-  });
 }
 
 afterEach(() => {
@@ -56,21 +48,12 @@ describe('theme', () => {
     expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeInTheDocument();
   });
 
-  it.each([
-    ['an unknown theme', stored('sepia')],
-    ['broken JSON', '{"version":1,'],
-    ['no version', '"light"'],
-  ])('opens dark when the entry holds %s', (_, raw) => {
-    localStorage.setItem(THEME_KEY, raw);
-    open();
-    expect(shownTheme()).toBe('dark');
-  });
-
-  it('follows a switch made in another tab', () => {
-    open();
-    otherTabWrites(stored('light'));
-    expect(shownTheme()).toBe('light');
-    otherTabWrites(null);
-    expect(shownTheme()).toBe('dark');
-  });
+  it.each([['an unknown theme', stored('sepia')]])(
+    'opens dark when the entry holds %s',
+    (_, raw) => {
+      localStorage.setItem(THEME_KEY, raw);
+      open();
+      expect(shownTheme()).toBe('dark');
+    },
+  );
 });

@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { fitsWhole } from './fitsWhole';
 import { pickTable } from './pickTable';
 
 test.describe('Custom Weight Tables', () => {
@@ -102,45 +103,7 @@ test.describe('Substat Weight Tables list', () => {
 });
 
 test.describe('Substat Weight Tables list pickers', () => {
-  test('filter a swap picker as the player types, and swap from what is left', async ({
-    page,
-  }, testInfo) => {
-    const phone = testInfo.project.name === 'phone';
-    await page.goto('#evaluation');
-    const add = page.getByRole('combobox', { name: 'Add a Weight Table' });
-    await pickTable(add, 'Mornye');
-    await pickTable(add, 'Changli');
-
-    const picker = page.getByRole('combobox', { name: 'Swap Mornye for another Weight Table' });
-    await picker.click();
-    const list = page.getByRole('listbox', { name: 'Swap Mornye for another Weight Table' });
-    // It offers its own table, but not the other one listed.
-    await expect(list.getByRole('option', { name: 'Mornye', exact: true })).toBeVisible();
-    await expect(list.getByRole('option', { name: 'Changli', exact: true })).toHaveCount(0);
-    await page.keyboard.type('subdps');
-    await expect(list.getByRole('option', { name: 'Mornye', exact: true })).toHaveCount(0);
-    const options = list.getByRole('option');
-    await expect(options.first()).toBeVisible();
-    // The tables holding "subdps" come first; names holding only some of its letters in order may follow.
-    const shown = await options.allTextContents();
-    const holding = shown.filter((name) => /\(subDPS\)/.test(name));
-    expect(holding.length).toBeGreaterThan(1);
-    expect(shown.slice(0, holding.length)).toEqual(holding);
-    await list.getByRole('option', { name: 'Electro Rover (subDPS)' }).click();
-
-    await expect(list).toBeHidden();
-    const swapped = page.getByRole('combobox', {
-      name: 'Swap Electro Rover (subDPS) for another Weight Table',
-    });
-    await expect(swapped).toHaveValue('Electro Rover (subDPS)');
-    // Changli, added last, stays in focus.
-    const rows = phone
-      ? page.getByRole('list', { name: 'Substat Weight Tables' }).getByRole('listitem')
-      : page.getByRole('table').getByRole('row');
-    await expect(rows.last()).toHaveAttribute('aria-current', 'true');
-  });
-
-  test('are 15em wide on desktop, and fill a card’s line on a phone', async ({
+  test('fit the longest Built-in name whole on desktop, and fill a card’s line on a phone', async ({
     page,
   }, testInfo) => {
     const phone = testInfo.project.name === 'phone';
@@ -159,10 +122,7 @@ test.describe('Substat Weight Tables list pickers', () => {
       if (!lineBox) throw new Error('Nothing to measure');
       expect(box.x + box.width).toBeCloseTo(lineBox.x + lineBox.width - paddingRight, 0);
     } else {
-      const fontSize = await picker.evaluate((input) =>
-        parseFloat(getComputedStyle(input).fontSize),
-      );
-      expect(box.width).toBeCloseTo(15 * fontSize, 0);
+      expect(await fitsWhole(picker, 'Electro Rover (subDPS)')).toBe(true);
     }
   });
 

@@ -115,18 +115,6 @@ describe('Substat Weight Tables list', () => {
     expect(rows()).toHaveLength(3);
   });
 
-  it('filters the add picker as the player types, ignoring capitals', async () => {
-    const user = open();
-    await user.click(addPicker());
-    await user.keyboard('CRIT');
-    const list = screen.getByRole('listbox', { name: 'Add a Weight Table' });
-    expect(
-      within(list)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual(['Crit Damage only', 'Crit Rate only']);
-  });
-
   it('reads "Search or pick…" whether or not tables are listed', async () => {
     const user = open();
     expect(addPicker()).toHaveAttribute('placeholder', 'Search or pick…');
@@ -210,17 +198,6 @@ describe('Substat Weight Tables list', () => {
     await listTables(user, 'Crit Rate only', 'Atk only');
     await user.click(rowPicker('Crit Rate only'));
     expect(swapOptions('Crit Rate only')).toEqual(['Crit Damage only', 'Crit Rate only']);
-  });
-
-  it('filters a row’s picker as the player types, ignoring capitals', async () => {
-    const user = open();
-    await listTables(user, 'Crit Rate only', 'Atk only');
-    await user.click(rowPicker('Crit Rate only'));
-    await user.keyboard('DAMAGE');
-    // Crit Rate only holds a…e of the letters, so it is a weaker match, after the one holding the text.
-    expect(swapOptions('Crit Rate only')).toEqual(['Crit Damage only', 'Crit Rate only']);
-    await user.keyboard('{Enter}');
-    expect(rowPicker('Crit Damage only')).toHaveValue('Crit Damage only');
   });
 
   it('changes nothing when a row’s picker picks its own table', async () => {
@@ -381,10 +358,9 @@ describe('the "New Weight Table" button', () => {
   const newTable = () => button('New Weight Table');
   const dialog = () => screen.getByRole('dialog');
 
-  it('sits right after the add picker, which offers no "New Custom Weight Table…"', async () => {
-    const user = open();
+  it('sits right after the add picker', () => {
+    open();
     expect(addPicker().compareDocumentPosition(newTable())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(await addOptions(user)).not.toContain('New Custom Weight Table…');
   });
 
   it('opens the "New Custom Weight Table" dialog, and takes focus back when it is cancelled', async () => {

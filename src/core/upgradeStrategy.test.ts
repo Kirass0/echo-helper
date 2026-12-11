@@ -7,7 +7,7 @@ import {
   substatWeightTable,
   upgradeStrategy,
   type CostPerSuccessfulEcho,
-  FinishingTableCache,
+  AddedEchoScoreCache,
   type RuleGroup,
   type SubstatWeightTable,
   type UpgradeStrategy,
@@ -60,7 +60,7 @@ function calculate(
   options: {
     onProgress?: (progress: number) => void;
     signal?: AbortSignal;
-    cache?: FinishingTableCache;
+    cache?: AddedEchoScoreCache;
   } = {},
 ): UpgradeStrategyResult {
   return calculateUpgradeStrategy(strategy, table, options);
@@ -107,10 +107,10 @@ function expectCost(expected: CostPerSuccessfulEcho, actual: CostPerSuccessfulEc
 
 const oracleCases: [string, UpgradeStrategy, SubstatWeightTable][] = [
   [
-    'Crit Target Chance and Echo Score',
+    'Crit Goal Chance and Echo Score',
     strategyWith(
       [2, UpgradeRule.echoScore(1)],
-      [3, UpgradeRule.targetChance(20, 10)],
+      [3, UpgradeRule.goalChance(20)],
       [5, UpgradeRule.echoScore(8)],
     ),
     critTable,
@@ -125,10 +125,10 @@ const oracleCases: [string, UpgradeStrategy, SubstatWeightTable][] = [
     resonatorTable,
   ],
   [
-    'Resonator Target Chance at 1 and 4',
+    'Resonator Goal Chance at 1 and 4',
     strategyWith(
-      [1, UpgradeRule.targetChance(20, 8)],
-      [4, UpgradeRule.targetChance(25, 14)],
+      [1, UpgradeRule.goalChance(20)],
+      [4, UpgradeRule.goalChance(25)],
       [5, UpgradeRule.substatRoll('Atk_Percent', 7.9)],
     ),
     resonatorTable,
@@ -147,8 +147,67 @@ const oracleCases: [string, UpgradeStrategy, SubstatWeightTable][] = [
       [2, [UpgradeRule.substatCount(1, 'Critical_Rate', 'Critical_Damage')]],
       [2, [UpgradeRule.substatRoll('Atk_Percent', 8.6), UpgradeRule.echoScore(4)]],
       [4, [UpgradeRule.substatCount(2, 'Critical_Rate', 'Critical_Damage')]],
-      [4, [UpgradeRule.targetChance(20, 14)]],
+      [4, [UpgradeRule.goalChance(20)]],
       [4, [UpgradeRule.substatRoll('Critical_Rate', 9.3), UpgradeRule.echoScore(10)]],
+      [5, [UpgradeRule.echoScore(14)]],
+    ),
+    resonatorTable,
+  ],
+  [
+    'Goal of a Substat Count rule',
+    strategyWith(
+      [1, UpgradeRule.goalChance(20)],
+      [3, UpgradeRule.goalChance(40)],
+      [5, UpgradeRule.substatCount(2, 'Critical_Rate', 'Critical_Damage', 'Atk_Percent')],
+    ),
+    resonatorTable,
+  ],
+  [
+    'Goal of a Substat Roll rule',
+    strategyWith(
+      [1, UpgradeRule.goalChance(15)],
+      [3, UpgradeRule.goalChance(30)],
+      [5, UpgradeRule.substatRoll('Critical_Rate', 8.1)],
+    ),
+    critTable,
+  ],
+  [
+    'Goal of an Echo Score rule',
+    strategyWith(
+      [2, UpgradeRule.goalChance(10)],
+      [4, UpgradeRule.goalChance(25)],
+      [5, UpgradeRule.echoScore(14)],
+    ),
+    resonatorTable,
+  ],
+  [
+    'Goal mixing kinds of rules in one Rule Group',
+    strategyWith(
+      [2, UpgradeRule.goalChance(5)],
+      [3, UpgradeRule.goalChance(15)],
+      [5, UpgradeRule.substatRoll('Critical_Damage', 13.8)],
+      [5, UpgradeRule.substatCount(1, 'Atk_Percent', 'Basic_Attack')],
+      [5, UpgradeRule.echoScore(10)],
+    ),
+    resonatorTable,
+  ],
+  [
+    'Goal of several Rule Groups',
+    strategyWithGroups(
+      [2, [UpgradeRule.goalChance(25)]],
+      [4, [UpgradeRule.goalChance(40)]],
+      [5, [UpgradeRule.substatCount(2, 'Critical_Rate', 'Critical_Damage')]],
+      [5, [UpgradeRule.substatRoll('Atk_Percent', 9.4), UpgradeRule.echoScore(8)]],
+    ),
+    resonatorTable,
+  ],
+  [
+    'Goal Chance with Rule Groups between it and the Goal',
+    strategyWith(
+      [2, UpgradeRule.goalChance(15)],
+      [3, UpgradeRule.substatCount(1, 'Critical_Rate', 'Critical_Damage', 'Atk_Percent')],
+      [4, UpgradeRule.echoScore(6)],
+      [5, UpgradeRule.echoScore(12)],
     ),
     resonatorTable,
   ],
@@ -275,13 +334,15 @@ describe('calculateUpgradeStrategy', () => {
     expectClose(alone.lowestSuccessfulEchoScore, later.lowestSuccessfulEchoScore!);
   });
 
-  it('a Target Chance rule only in a later Rule Group decides with its chance', () => {
-    // The first Rule Group can never pass, so the result is that of the Target Chance rule alone.
-    const alone = calculate(strategyWith([3, UpgradeRule.targetChance(20, 10)]));
+  it('a Goal Chance rule only in a later Rule Group decides with its chance', () => {
+    // The first Rule Group can never pass, so the result is that of the Goal Chance rule alone.
+    const goal: [number, UpgradeRule[]] = [5, [UpgradeRule.echoScore(10)]];
+    const alone = calculate(strategyWithGroups([3, [UpgradeRule.goalChance(20)]], goal));
     const later = calculate(
       strategyWithGroups(
         [3, [UpgradeRule.echoScore(1_000)]],
-        [3, [UpgradeRule.targetChance(20, 10)]],
+        [3, [UpgradeRule.goalChance(20)]],
+        goal,
       ),
     );
 
@@ -293,6 +354,57 @@ describe('calculateUpgradeStrategy', () => {
 
   it('a Rule Group without rules is rejected', () => {
     expect(() => upgradeStrategy([{ tuneStage: 1, rules: [] }])).toThrow();
+  });
+
+  it('a Goal Chance rule at Tune Stage 5 is rejected', () => {
+    expect(() => strategyWith([5, UpgradeRule.goalChance(10)])).toThrow();
+  });
+
+  it('a Goal Chance rule keeps every Echo when there is no Goal', () => {
+    const result = calculate(
+      strategyWith([2, UpgradeRule.goalChance(100)], [3, UpgradeRule.echoScore(5)]),
+    );
+
+    expectDiscards(result, 0, 0, discardRateAt(result, 3), 0, 0);
+    expect(discardRateAt(result, 3)).toBeGreaterThan(0);
+  });
+
+  it.each([
+    [34, 12.0 / 13],
+    [100.0 / 3, 0], // exactly the Goal Chance without Crit Rate
+    [33, 0],
+  ])(
+    'a Goal Chance rule discards Echoes whose Goal Chance is too low (%d%%)',
+    (minChancePercent, discardRate) => {
+      // The Goal is Crit Rate, which 5 of 13 fully tuned Echoes have. An Echo with it at Tune Stage 1 meets the Goal;
+      // one without gets it in 4 of the 12 other types.
+      const result = calculate(
+        strategyWith(
+          [1, UpgradeRule.goalChance(minChancePercent)],
+          [5, UpgradeRule.substatCount(1, 'Critical_Rate')],
+        ),
+      );
+
+      expectClose(discardRateAt(result, 1), discardRate);
+      expectClose(result.successRate, discardRate === 0 ? 5.0 / 13 : 1.0 / 13);
+    },
+  );
+
+  it('Rule Groups between a Goal Chance rule and Tune Stage 5 do not change what it decides', () => {
+    const goal: [number, UpgradeRule] = [5, UpgradeRule.echoScore(10)];
+    const alone = calculate(strategyWith([2, UpgradeRule.goalChance(10)], goal));
+    const withBetween = calculate(
+      strategyWith(
+        [2, UpgradeRule.goalChance(10)],
+        [3, UpgradeRule.substatCount(1, 'Critical_Rate')],
+        [4, UpgradeRule.echoScore(1_000)],
+        goal,
+      ),
+    );
+
+    expect(discardRateAt(alone, 2)).toBeGreaterThan(0.01);
+    expect(discardRateAt(alone, 2)).toBeLessThan(0.99);
+    expectClose(discardRateAt(withBetween, 2), discardRateAt(alone, 2));
   });
 
   it('Successful Echo Scores are those of the Successful Echoes', () => {
@@ -394,35 +506,20 @@ describe('calculateUpgradeStrategy', () => {
     },
   );
 
-  it.each([
-    [34, 12.0 / 13],
-    [100.0 / 3, 0], // exactly the chance without Crit Rate
-    [33, 0],
-  ])(
-    'a Target Chance rule discards Echoes whose Target Chance is too low (%d%%)',
-    (minChancePercent, discardRate) => {
-      // Any Crit Rate reaches the Target Score; an Echo without it at Tune Stage 1 gets it in 4 of the 12 other types.
-      const result = calculate(
-        strategyWith([1, UpgradeRule.targetChance(minChancePercent, 0.1)]),
-        critRateTable,
-      );
-
-      expectDiscards(result, discardRate, 0, 0, 0, 0);
-      expectClose(result.successRate, 1 - discardRate);
-    },
-  );
-
-  it('a Target Chance rule that is always met keeps every Echo, and an unreachable one discards them', () => {
-    const unreachable = calculate(strategyWith([3, UpgradeRule.targetChance(1, 1_000)]));
-    const alwaysMet = calculate(strategyWith([3, UpgradeRule.targetChance(0, 1_000)]));
+  it('a Goal Chance rule of 0% keeps every Echo, and one for an unreachable Goal discards them', () => {
+    const unreachableGoal: [number, UpgradeRule] = [5, UpgradeRule.echoScore(1_000)];
+    const unreachable = calculate(strategyWith([3, UpgradeRule.goalChance(1)], unreachableGoal));
+    const alwaysMet = calculate(strategyWith([3, UpgradeRule.goalChance(0)], unreachableGoal));
 
     expectDiscards(unreachable, 0, 0, 1, 0, 0);
-    expectClose(alwaysMet.successRate, 1.0);
+    expectDiscards(alwaysMet, 0, 0, 0, 0, 1);
   });
 
-  it('a Target Chance rule above 100% discards every Echo at its Tune Stage', () => {
-    // Target Score 0 is always reached, so only the impossible chance discards.
-    const result = calculate(strategyWith([2, UpgradeRule.targetChance(101, 0)]));
+  it('a Goal Chance rule above 100% discards every Echo at its Tune Stage', () => {
+    // A Goal of Echo Score 0 is always met, so only the impossible chance discards.
+    const result = calculate(
+      strategyWith([2, UpgradeRule.goalChance(101)], [5, UpgradeRule.echoScore(0)]),
+    );
 
     expect(result.successRate).toBe(0.0);
     expectDiscards(result, 0, 1, 0, 0, 0);
@@ -470,51 +567,5 @@ describe('calculateUpgradeStrategy', () => {
 
     expect(reports).toHaveLength(5);
     [0.2, 0.4, 0.6, 0.8, 1.0].forEach((expected, i) => expectClose(reports[i], expected));
-  });
-});
-
-describe('the finishing table cache', () => {
-  const chanceStrategy = (minChancePercent: number, targetScore: number) =>
-    strategyWith(
-      [2, UpgradeRule.targetChance(minChancePercent, targetScore)],
-      [3, UpgradeRule.substatCount(1, 'Critical_Rate', 'Critical_Damage')],
-    );
-
-  it('builds no finishing table again for threshold and rule edits on an unchanged Weight Table', () => {
-    const cache = new FinishingTableCache();
-    calculate(chanceStrategy(20, 10), resonatorTable, { cache });
-    const built = cache.size;
-    expect(built).toBeGreaterThan(0);
-
-    const edited = strategyWithGroups(
-      [2, [UpgradeRule.targetChance(35, 12.5), UpgradeRule.echoScore(2)]],
-      [2, [UpgradeRule.substatRoll('Critical_Rate', 8.1)]],
-      [3, [UpgradeRule.substatCount(2, 'Critical_Rate', 'Critical_Damage', 'Atk_Percent')]],
-    );
-    const cached = calculate(edited, resonatorTable, { cache });
-
-    expect(cache.size).toBe(built);
-    expect(cached).toEqual(calculate(edited, resonatorTable));
-  });
-
-  it('is keyed by the weights, not the Weight Table', () => {
-    const cache = new FinishingTableCache();
-    calculate(chanceStrategy(20, 10), resonatorTable, { cache });
-    const built = cache.size;
-
-    const renamed = substatWeightTable('Renamed', {
-      Atk_Percent: 3.56,
-      Critical_Rate: 6.27,
-      Critical_Damage: 4.86,
-      Basic_Attack: 3.21,
-      Heavy: 0.08,
-      Skill: 0.28,
-      Atk_Flat: 1.84,
-    });
-    calculate(chanceStrategy(20, 10), renamed, { cache });
-    expect(cache.size).toBe(built);
-
-    calculate(chanceStrategy(20, 10), critTable, { cache });
-    expect(cache.size).toBeGreaterThan(built);
   });
 });
