@@ -103,6 +103,12 @@
   margin: 2px 0;
 }
 
+/* Beside a Goal Chance rule while Tune Stage 5 has no rules: the rule is fine, it just filters nothing. */
+.noGoal {
+  color: var(--mute);
+  font-size: 0.86em;
+}
+
 .problem {
   flex-basis: 100%;
   color: var(--bad);

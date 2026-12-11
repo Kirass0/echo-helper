@@ -102,6 +102,24 @@ describe('About', () => {
     expect([jingran?.Hp_Percent ?? 0, jingran?.Hp_Flat ?? 0]).toEqual([0, 0]);
   });
 
+  it('lists Goal Chance among the four kinds of rules and defines the Goal, keeping the Echo Evaluation’s Target Chance', () => {
+    render(<About />);
+    const strategies = section('about-upgrade-strategies');
+    expect(
+      within(strategies)
+        .getAllByRole('term')
+        .map((term) => term.textContent),
+    ).toEqual(['Substat Count', 'Substat Roll', 'Echo Score', 'Goal Chance']);
+    expect(strategies.textContent).toContain(
+      'The Echo has at least a given chance to meet the Goal: to pass the rules at Tune Stage 5 once fully tuned.',
+    );
+    expect(strategies.textContent).toMatch(/The Goal is/);
+    expect(strategies.textContent).not.toContain('Target Chance');
+    expect(section('about-evaluating-an-echo').textContent).toContain(
+      'The chance that this Echo, once fully tuned, reaches your Target Score.',
+    );
+  });
+
   it('states the Discard refund and the cost per Successful Echo', () => {
     render(<About />);
     const text = section('about-upgrade-strategies').textContent;

@@ -347,11 +347,47 @@ describe('a rule', () => {
     expect(within(stage(1)).getByRole('textbox', { name: 'Echo Score' })).toBeInTheDocument();
     expect(stage(1)).toHaveTextContent('Enter an Echo Score.');
 
-    await user.selectOptions(kind, 'Target Chance');
-    expect(stage(1)).toHaveTextContent(/at least\s*%\s*chance to reach a Target Score of/);
+    await user.selectOptions(kind, 'Goal Chance');
+    expect(stage(1)).toHaveTextContent(/at least\s*%\s*chance to meet the Goal/);
     expect(stage(1)).toHaveTextContent('Enter a chance in %.');
     await user.type(within(stage(1)).getByRole('textbox', { name: 'Chance in %' }), '10');
-    expect(stage(1)).toHaveTextContent('Enter a Target Score.');
+    expect(stage(1)).not.toHaveTextContent('Enter');
+  });
+
+  it('offers Goal Chance at Tune Stages 1–4 but not at 5, and Target Chance nowhere', async () => {
+    const user = await openWithTable();
+    const kinds = (n: number) =>
+      within(within(stage(n)).getByRole('combobox', { name: 'Kind of rule' }))
+        .getAllByRole('option')
+        .map((option) => option.textContent);
+    for (const n of [1, 4, 5])
+      await user.click(within(stage(n)).getByRole('button', { name: '+ add a rule' }));
+    for (const n of [1, 4])
+      expect(kinds(n)).toEqual(['Substat Count', 'Substat Roll', 'Echo Score', 'Goal Chance']);
+    expect(kinds(5)).toEqual(['Substat Count', 'Substat Roll', 'Echo Score']);
+  });
+
+  it('says "No goal set" beside a Goal Chance rule exactly while Tune Stage 5 has no rules', async () => {
+    const user = await openWithTable();
+    await user.click(within(stage(2)).getByRole('button', { name: '+ add a rule' }));
+    await user.selectOptions(
+      within(stage(2)).getByRole('combobox', { name: 'Kind of rule' }),
+      'Goal Chance',
+    );
+    const chance = within(stage(2)).getByRole('textbox', { name: 'Chance in %' });
+    await user.type(chance, '10');
+    expect(within(stage(2)).getByText('No goal set')).toBeInTheDocument();
+    // Read with the rule, and the rule stays valid: the results come in.
+    expect(chance).toHaveAccessibleDescription('No goal set');
+    expect(chance).toBeValid();
+    expect(await within(results()).findByText('100.0%')).toBeInTheDocument();
+
+    await addCountRule(user, 5, ['Crit Rate']);
+    expect(within(stage(2)).queryByText('No goal set')).toBeNull();
+    expect(chance).not.toHaveAccessibleDescription('No goal set');
+
+    await user.click(within(stage(5)).getByRole('button', { name: 'Remove this rule' }));
+    expect(within(stage(2)).getByText('No goal set')).toBeInTheDocument();
   });
 
   it('shows a field error for an invalid number', async () => {
@@ -359,17 +395,19 @@ describe('a rule', () => {
     await user.click(within(stage(1)).getByRole('button', { name: '+ add a rule' }));
     await user.selectOptions(
       within(stage(1)).getByRole('combobox', { name: 'Kind of rule' }),
-      'Target Chance',
+      'Echo Score',
+    );
+    const echoScore = within(stage(1)).getByRole('textbox', { name: 'Echo Score' });
+    await user.type(echoScore, '-2');
+    expect(echoScore).toHaveAccessibleDescription('Enter a number of 0 or more.');
+    await user.selectOptions(
+      within(stage(1)).getByRole('combobox', { name: 'Kind of rule' }),
+      'Goal Chance',
     );
     const chance = within(stage(1)).getByRole('textbox', { name: 'Chance in %' });
     await user.type(chance, '120');
-    expect(chance).toHaveAccessibleDescription('Enter a chance from 0 to 100.');
     expect(chance).toBeInvalid();
-    await user.clear(chance);
-    await user.type(chance, '20');
-    const target = within(stage(1)).getByRole('textbox', { name: 'Target Score' });
-    await user.type(target, '-2');
-    expect(target).toHaveAccessibleDescription('Enter a number of 0 or more.');
+    expect(chance).toHaveAccessibleDescription(/Enter a chance from 0 to 100\./);
   });
 
   it('closes the Substat popover on a click outside and when focus leaves it', async () => {
@@ -586,8 +624,14 @@ describe('the example strategies', () => {
     await replaceWith(user, 'Chance to reach a Top 5% Echo');
     // A Top 5% Echo has Crit Rate 9.3: 6 × 9.3 / 7.5 = 7.44.
     await waitFor(() => expect(echoScoreField(5)).toHaveValue('7.4'));
-    for (const n of [1, 2, 3, 4])
-      expect(within(stage(n)).getByRole('textbox', { name: 'Target Score' })).toHaveValue('7.4');
+    for (const n of [1, 2, 3, 4]) {
+      expect(within(stage(n)).getByRole('combobox', { name: 'Kind of rule' })).toHaveDisplayValue(
+        'Goal Chance',
+      );
+      expect(
+        within(stage(n)).queryByRole('textbox', { name: /Echo Score|Target Score/ }),
+      ).toBeNull();
+    }
     expect(
       [1, 2, 3, 4].map(
         (n) =>

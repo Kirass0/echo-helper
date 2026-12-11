@@ -12,7 +12,7 @@ import {
 } from './strategyDraft';
 
 /** A rule field holding a Top x% threshold. */
-export type ThresholdField = 'echoScoreText' | 'targetScoreText';
+export type ThresholdField = 'echoScoreText';
 
 /** A field of a loaded example's rule that waits for the Echo Score of a Top x% Echo. */
 export interface PendingThreshold {
@@ -75,9 +75,8 @@ const EXAMPLES: readonly {
   {
     name: 'Chance to reach a Top 5% Echo',
     stages: (b) => {
-      const chance = (chanceText: string) => [
-        [b.topScore(0.05, 'targetScoreText', { kind: 'targetChance', chanceText })],
-      ];
+      // Each Goal Chance rule aims at the stage 5 rule: the Top 5% Echo Score.
+      const chance = (chanceText: string) => [[b.rule({ kind: 'goalChance', chanceText })]];
       return [
         chance('5'),
         chance('8'),

@@ -102,12 +102,11 @@ test.describe('Upgrade Strategy on a phone', () => {
     await openCritFirst(page);
     await loadExample(page, 'Chance to reach a Top 5% Echo');
     await page.setViewportSize({ width: 360, height: 800 });
-    const stage = page.getByRole('region', { name: 'Tune Stage 5/5 (+25)' });
+    const stage = page.getByRole('region', { name: 'Tune Stage 4/5 (+20)' });
     const kind = stage.getByRole('combobox', { name: 'Kind of rule' }).first();
-    await kind.selectOption('Target Chance');
+    await kind.selectOption('Goal Chance');
     const rule = stage.locator('[data-rule]').first();
     await rule.getByRole('textbox', { name: 'Chance in %' }).fill('25');
-    await rule.getByRole('textbox', { name: 'Target Score' }).fill('20');
     await stage.scrollIntoViewIfNeeded();
     const name = await box(stage.getByRole('heading'));
     const discarded = await box(stage.getByText('discarded here'));
@@ -121,11 +120,9 @@ test.describe('Upgrade Strategy on a phone', () => {
       2,
     );
     expect(Math.round(remove.x + remove.width)).toBe(Math.round(ruleBox.x + ruleBox.width));
-    // The Target Chance phrase wraps on the three lines below.
+    // The Goal Chance phrase wraps on the two lines below.
     const chance = await box(rule.getByRole('textbox', { name: 'Chance in %' }));
-    const target = await box(rule.getByRole('textbox', { name: 'Target Score' }));
     expect(chance.y).toBeGreaterThan(kindBox.y + kindBox.height);
-    expect(target.y).toBeGreaterThan(chance.y + chance.height);
     // The lines the phrase's words and fields sit on, below the kind picker's.
     const lines = await rule.evaluate((element, below) => {
       const middles: number[] = [];
@@ -145,7 +142,29 @@ test.describe('Upgrade Strategy on a phone', () => {
         if (rows.every((row) => Math.abs(row - middle) > 6)) rows.push(middle);
       return rows.length;
     }, kindBox.y + kindBox.height);
-    expect(lines).toBe(3);
+    expect(lines).toBe(2);
+  });
+
+  test('fits "No goal set" beside a Goal Chance rule, down to 320px', async ({ page }) => {
+    await openCritFirst(page);
+    await loadExample(page, 'Chance to reach a Top 5% Echo');
+    await page
+      .getByRole('region', { name: 'Tune Stage 5/5 (+25)' })
+      .getByRole('button', { name: 'Remove this rule' })
+      .click();
+    const rule = page
+      .getByRole('region', { name: 'Tune Stage 1/5 (+5)' })
+      .locator('[data-rule]')
+      .first();
+    const hint = rule.getByText('No goal set');
+    await expect(hint).toBeVisible();
+    for (const width of [412, 360, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await scrollsSideways(page), `at ${width}px`).toBe(false);
+      const hintBox = await box(hint);
+      const ruleBox = await box(rule);
+      expect(hintBox.x + hintBox.width).toBeLessThanOrEqual(ruleBox.x + ruleBox.width);
+    }
   });
 
   test('keeps the Success Rate in a bar at the bottom whose "Results" link scrolls to the panel', async ({

@@ -243,9 +243,17 @@ export const ABOUT_SECTIONS: readonly AboutSection[] = [
           <dd>The Echo has a Substat at a value you pick or higher.</dd>
           <dt>Echo Score</dt>
           <dd>The Echo’s Echo Score, for the selected table, is at least this high.</dd>
-          <dt>Target Chance</dt>
-          <dd>The Echo has at least a given chance to reach a Target Score once fully tuned.</dd>
+          <dt>Goal Chance</dt>
+          <dd>
+            The Echo has at least a given chance to meet the Goal: to pass the rules at Tune Stage 5
+            once fully tuned.
+          </dd>
         </dl>
+        <p>
+          The <strong>Goal</strong> is the rules at Tune Stage 5: what you want a fully tuned Echo
+          to be. Rules at the stages in between don’t count towards a Goal Chance. Without rules at
+          Tune Stage 5 there is no Goal, and every Goal Chance rule lets every Echo through.
+        </p>
         <p>
           <strong>Discard Rate</strong> is the share of all Echoes started that are discarded at a
           Tune Stage, not of those that reached it, so the Discard Rates and the Success Rate add up
