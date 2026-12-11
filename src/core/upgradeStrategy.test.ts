@@ -152,6 +152,64 @@ const oracleCases: [string, UpgradeStrategy, SubstatWeightTable][] = [
     ),
     resonatorTable,
   ],
+  [
+    'Goal of a Substat Count rule',
+    strategyWith(
+      [1, UpgradeRule.goalChance(20)],
+      [3, UpgradeRule.goalChance(40)],
+      [5, UpgradeRule.substatCount(2, 'Critical_Rate', 'Critical_Damage', 'Atk_Percent')],
+    ),
+    resonatorTable,
+  ],
+  [
+    'Goal of a Substat Roll rule',
+    strategyWith(
+      [1, UpgradeRule.goalChance(15)],
+      [3, UpgradeRule.goalChance(30)],
+      [5, UpgradeRule.substatRoll('Critical_Rate', 8.1)],
+    ),
+    critTable,
+  ],
+  [
+    'Goal of an Echo Score rule',
+    strategyWith(
+      [2, UpgradeRule.goalChance(10)],
+      [4, UpgradeRule.goalChance(25)],
+      [5, UpgradeRule.echoScore(14)],
+    ),
+    resonatorTable,
+  ],
+  [
+    'Goal mixing kinds of rules in one Rule Group',
+    strategyWith(
+      [2, UpgradeRule.goalChance(5)],
+      [3, UpgradeRule.goalChance(15)],
+      [5, UpgradeRule.substatRoll('Critical_Damage', 13.8)],
+      [5, UpgradeRule.substatCount(1, 'Atk_Percent', 'Basic_Attack')],
+      [5, UpgradeRule.echoScore(10)],
+    ),
+    resonatorTable,
+  ],
+  [
+    'Goal of several Rule Groups',
+    strategyWithGroups(
+      [2, [UpgradeRule.goalChance(25)]],
+      [4, [UpgradeRule.goalChance(40)]],
+      [5, [UpgradeRule.substatCount(2, 'Critical_Rate', 'Critical_Damage')]],
+      [5, [UpgradeRule.substatRoll('Atk_Percent', 9.4), UpgradeRule.echoScore(8)]],
+    ),
+    resonatorTable,
+  ],
+  [
+    'Goal Chance with Rule Groups between it and the Goal',
+    strategyWith(
+      [2, UpgradeRule.goalChance(15)],
+      [3, UpgradeRule.substatCount(1, 'Critical_Rate', 'Critical_Damage', 'Atk_Percent')],
+      [4, UpgradeRule.echoScore(6)],
+      [5, UpgradeRule.echoScore(12)],
+    ),
+    resonatorTable,
+  ],
 ];
 
 describe('calculateUpgradeStrategy', () => {
@@ -293,6 +351,57 @@ describe('calculateUpgradeStrategy', () => {
 
   it('a Rule Group without rules is rejected', () => {
     expect(() => upgradeStrategy([{ tuneStage: 1, rules: [] }])).toThrow();
+  });
+
+  it('a Goal Chance rule at Tune Stage 5 is rejected', () => {
+    expect(() => strategyWith([5, UpgradeRule.goalChance(10)])).toThrow();
+  });
+
+  it('a Goal Chance rule keeps every Echo when there is no Goal', () => {
+    const result = calculate(
+      strategyWith([2, UpgradeRule.goalChance(100)], [3, UpgradeRule.echoScore(5)]),
+    );
+
+    expectDiscards(result, 0, 0, discardRateAt(result, 3), 0, 0);
+    expect(discardRateAt(result, 3)).toBeGreaterThan(0);
+  });
+
+  it.each([
+    [34, 12.0 / 13],
+    [100.0 / 3, 0], // exactly the Goal Chance without Crit Rate
+    [33, 0],
+  ])(
+    'a Goal Chance rule discards Echoes whose Goal Chance is too low (%d%%)',
+    (minChancePercent, discardRate) => {
+      // The Goal is Crit Rate, which 5 of 13 fully tuned Echoes have. An Echo with it at Tune Stage 1 meets the Goal;
+      // one without gets it in 4 of the 12 other types.
+      const result = calculate(
+        strategyWith(
+          [1, UpgradeRule.goalChance(minChancePercent)],
+          [5, UpgradeRule.substatCount(1, 'Critical_Rate')],
+        ),
+      );
+
+      expectClose(discardRateAt(result, 1), discardRate);
+      expectClose(result.successRate, discardRate === 0 ? 5.0 / 13 : 1.0 / 13);
+    },
+  );
+
+  it('Rule Groups between a Goal Chance rule and Tune Stage 5 do not change what it decides', () => {
+    const goal: [number, UpgradeRule] = [5, UpgradeRule.echoScore(10)];
+    const alone = calculate(strategyWith([2, UpgradeRule.goalChance(10)], goal));
+    const withBetween = calculate(
+      strategyWith(
+        [2, UpgradeRule.goalChance(10)],
+        [3, UpgradeRule.substatCount(1, 'Critical_Rate')],
+        [4, UpgradeRule.echoScore(1_000)],
+        goal,
+      ),
+    );
+
+    expect(discardRateAt(alone, 2)).toBeGreaterThan(0.01);
+    expect(discardRateAt(alone, 2)).toBeLessThan(0.99);
+    expectClose(discardRateAt(withBetween, 2), discardRateAt(alone, 2));
   });
 
   it('Successful Echo Scores are those of the Successful Echoes', () => {

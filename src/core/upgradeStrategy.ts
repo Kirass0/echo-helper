@@ -20,9 +20,15 @@ export type UpgradeRule =
       readonly kind: 'targetChance';
       readonly minChancePercent: number;
       readonly targetScore: number;
-    };
+    }
+  /**
+   * The Goal Chance is at least `minChancePercent`, from 0 to 100: the chance that the Echo, once fully tuned, passes
+   * at least one Rule Group at Tune Stage 5 (the Goal). Without a Goal the Goal Chance is 100%. Not allowed at Tune
+   * Stage 5.
+   */
+  | { readonly kind: 'goalChance'; readonly minChancePercent: number };
 
-/** Builds the four kinds of Upgrade Rule. */
+/** Builds the kinds of Upgrade Rule. */
 export const UpgradeRule = {
   substatCount: (count: number, ...substatTypes: SubstatType[]): UpgradeRule => ({
     kind: 'substatCount',
@@ -40,6 +46,7 @@ export const UpgradeRule = {
     minChancePercent,
     targetScore,
   }),
+  goalChance: (minChancePercent: number): UpgradeRule => ({ kind: 'goalChance', minChancePercent }),
 };
 
 /** Upgrade Rules at one Tune Stage that must all pass; it always has at least one. */
@@ -56,7 +63,10 @@ export interface UpgradeStrategy {
   readonly ruleGroups: readonly RuleGroup[];
 }
 
-/** Builds an Upgrade Strategy, rejecting a Rule Group without rules or at a Tune Stage outside 1 to 5. */
+/**
+ * Builds an Upgrade Strategy, rejecting a Rule Group without rules, at a Tune Stage outside 1 to 5, or with a Goal
+ * Chance rule at Tune Stage 5.
+ */
 export function upgradeStrategy(ruleGroups: readonly RuleGroup[]): UpgradeStrategy {
   for (const group of ruleGroups) validateRuleGroup(group);
   return { ruleGroups: ruleGroups.map((group) => ({ ...group, rules: [...group.rules] })) };
@@ -68,6 +78,8 @@ function validateRuleGroup({ tuneStage, rules }: RuleGroup): void {
       `A Rule Group's Tune Stage must be from 1 to ${MAX_TUNE_STAGE}, not ${tuneStage}.`,
     );
   if (rules.length === 0) throw new Error('A Rule Group needs at least one Upgrade Rule.');
+  if (tuneStage === MAX_TUNE_STAGE && rules.some((rule) => rule.kind === 'goalChance'))
+    throw new RangeError(`A Goal Chance rule can't be at Tune Stage ${MAX_TUNE_STAGE}.`);
 }
 
 /** The Rule Groups of each Tune Stage, indexed by Tune Stage (index 0 is empty), validated. */

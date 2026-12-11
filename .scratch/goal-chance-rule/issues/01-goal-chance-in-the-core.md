@@ -4,12 +4,12 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The Core has a `goalChance` Upgrade Rule kind holding only a minimum chance in percent, with a builder, beside `targetChance`.
-- [ ] Building an Upgrade Strategy with a Goal Chance rule at Tune Stage 5 is an error.
-- [ ] With no Rule Groups at Tune Stage 5, a Goal Chance rule passes every Echo.
-- [ ] The fast pass gives results matching the sampling simulator (extended with the new rule) for Goals of Substat Count rules, Substat Roll rules, Echo Score rules, mixed rules in one Rule Group, and several Rule Groups.
-- [ ] A test shows Rule Groups at Tune Stages between a Goal Chance rule and stage 5 don't change what it decides.
-- [ ] The plain pass supports the rule, and the fast-versus-plain comparison includes `goalChance` among its random rule kinds, with random Goals at stage 5.
-- [ ] Threshold and rule edits on an unchanged Weight Table still rebuild no finishing tables (or their Goal Chance equivalent).
+- [x] The Core has a `goalChance` Upgrade Rule kind holding only a minimum chance in percent, with a builder, beside `targetChance`.
+- [x] Building an Upgrade Strategy with a Goal Chance rule at Tune Stage 5 is an error.
+- [x] With no Rule Groups at Tune Stage 5, a Goal Chance rule passes every Echo.
+- [x] The fast pass gives results matching the sampling simulator (extended with the new rule) for Goals of Substat Count rules, Substat Roll rules, Echo Score rules, mixed rules in one Rule Group, and several Rule Groups.
+- [x] A test shows Rule Groups at Tune Stages between a Goal Chance rule and stage 5 don't change what it decides.
+- [x] The plain pass supports the rule, and the fast-versus-plain comparison includes `goalChance` among its random rule kinds, with random Goals at stage 5.
+- [x] Threshold and rule edits on an unchanged Weight Table still rebuild no finishing tables (or their Goal Chance equivalent).

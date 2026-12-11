@@ -5,7 +5,8 @@ import type { RuleGroup, UpgradeRule, UpgradeStrategy } from '../core/upgradeStr
 import { SUBSTAT_DISPLAY_ORDER, SUBSTAT_NAMES } from '../evaluation/substats';
 import { INVALID_NUMBER_MESSAGE, parseNonNegativeNumber } from '../ui/nonNegativeNumber';
 
-export type RuleKind = UpgradeRule['kind'];
+// The stage editor doesn't offer Goal Chance rules yet.
+export type RuleKind = Exclude<UpgradeRule['kind'], 'goalChance'>;
 
 /** Each kind of rule by the name its picker shows, in the picker's order. */
 export const RULE_KIND_NAMES: Readonly<Record<RuleKind, string>> = {

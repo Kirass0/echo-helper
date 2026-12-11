@@ -198,20 +198,22 @@ function withTypeAdded(
 /**
  * The Echo Scores added by `toAdd` of the given Substat types, picked as a set and rolled independently, with their
  * chances summed over every such set (not divided by the number of sets). The types are added in the order given,
- * which is the order their contributions are summed in, exactly as the source sums them.
+ * which is the order their contributions are summed in, exactly as the source sums them. Each of the `forced` types
+ * is added too, first, in every set.
  */
 export function addedEchoScores(
   types: readonly SubstatType[],
   toAdd: number,
   table: SubstatWeightTable,
+  forced: readonly SubstatType[] = [],
 ): AddedEchoScores {
   // bySize[k] holds the Echo Scores added by every set of k of the types added so far.
   const bySize: AddedEchoScores[] = Array.from({ length: toAdd + 1 }, () => NO_SCORES);
-  bySize[0] = {
-    scores: Float64Array.of(0),
-    withEr: Float64Array.of(0),
-    withoutEr: Float64Array.of(1),
-  };
+  bySize[0] = forced.reduce<AddedEchoScores>(
+    (added, type) =>
+      withTypeAdded(NO_SCORES, added, scoreRolls(type, table), type === 'Energy_Regen'),
+    { scores: Float64Array.of(0), withEr: Float64Array.of(0), withoutEr: Float64Array.of(1) },
+  );
   types.forEach((type, added) => {
     const rolls = scoreRolls(type, table);
     const addsEr = type === 'Energy_Regen';

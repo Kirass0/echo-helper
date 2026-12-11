@@ -232,6 +232,8 @@ function passes(rule: UpgradeRule, echo: TunedEcho, context: RuleContext): boole
         context.targetChance(echo, rule.targetScore) >=
         rule.minChancePercent / 100 - THRESHOLD_TOLERANCE
       );
+    case 'goalChance':
+      return context.goalChance(echo) >= rule.minChancePercent / 100 - THRESHOLD_TOLERANCE;
   }
 }
 
@@ -261,6 +263,14 @@ interface ScoreAddedToFinish {
   readonly min: number;
 }
 
+/** One way an Echo can finish: its Substat types and roll digits then, the Echo Score it adds, and its chance. */
+interface WayToFinish {
+  readonly types: number;
+  readonly rolls: number;
+  readonly added: number;
+  readonly chance: number;
+}
+
 /** What the rules of one Upgrade Strategy read besides the Echo, and which parts of it they read from each Tune Stage on. */
 class RuleContext {
   readonly #table: SubstatWeightTable;
@@ -276,6 +286,10 @@ class RuleContext {
   // Indexed by Tune Stage, then Substat type.
   readonly #rollsAt: Map<SubstatType, PassRoll[]>[];
   readonly #addedToFinish = new Map<number, ScoreAddedToFinish>();
+  // The Rule Groups at Tune Stage 5, which Goal Chance rules read, and the ways to finish of each Echo they read.
+  readonly #goal: readonly (readonly UpgradeRule[])[];
+  readonly #finishes = new Map<string, WayToFinish[]>();
+  readonly #goalChances = new Map<string, number>();
 
   constructor(
     table: SubstatWeightTable,
@@ -303,6 +317,7 @@ class RuleContext {
       (_, tuneStage) =>
         new Map(SUBSTAT_TYPES.map((type) => [type, this.#rollsOf(type, tuneStage)])),
     );
+    this.#goal = byStage[MAX_TUNE_STAGE]!;
   }
 
   scoreReadFrom(tuneStage: number): boolean {
@@ -334,6 +349,75 @@ class RuleContext {
 
   targetChance(echo: TunedEcho, targetScore: number): number {
     return this.finishingTable(echo.types).chanceAtOrAbove(targetScore - echo.score);
+  }
+
+  /**
+   * The chance that the Echo, once fully tuned, passes a Rule Group at Tune Stage 5: summed over every way to finish,
+   * as its Substat types, its roll digits and the Echo Score it adds. 1 without Rule Groups at Tune Stage 5.
+   */
+  goalChance(echo: TunedEcho): number {
+    if (this.#goal.length === 0) return 1;
+    const key = `${echo.types},${echo.rolls}`;
+    let finishes = this.#finishes.get(key);
+    if (!finishes) {
+      finishes = this.#waysToFinish(echo);
+      this.#finishes.set(key, finishes);
+    }
+    const chanceKey = `${key},${echo.score}`;
+    let chance = this.#goalChances.get(chanceKey);
+    if (chance === undefined) {
+      chance = 0;
+      for (const { types, rolls, added, chance: finishChance } of finishes)
+        if (passesAnyRuleGroup(this.#goal, { types, score: echo.score + added, rolls }, this))
+          chance += finishChance;
+      this.#goalChances.set(chanceKey, chance);
+    }
+    return chance;
+  }
+
+  #waysToFinish(echo: TunedEcho): WayToFinish[] {
+    const missing = SUBSTAT_TYPES.filter((type) => !has(echo.types, type));
+    const toAdd = MAX_TUNE_STAGE - popCount(echo.types);
+    const sets: SubstatType[][] = [];
+    const pickSets = (from: number, picked: SubstatType[]) => {
+      if (picked.length === toAdd) sets.push(picked);
+      else for (let i = from; i < missing.length; i++) pickSets(i + 1, [...picked, missing[i]!]);
+    };
+    pickSets(0, []);
+
+    const merged = new Map<string, WayToFinish>();
+    for (const set of sets) {
+      let ways: WayToFinish[] = [
+        { types: echo.types, rolls: echo.rolls, added: 0, chance: 1 / sets.length },
+      ];
+      for (const type of set) {
+        const slot = this.#rollSlots.get(type);
+        // Every value when a rule at Tune Stage 5 reads it, otherwise only what it adds to the Echo Score.
+        const rolls =
+          slot === undefined || !this.#slotsReadFrom[MAX_TUNE_STAGE]!.has(slot)
+            ? scoreRolls(type, this.#table).map((roll) => ({ ...roll, rollsPart: 0 }))
+            : possibleRolls(type).map((roll, index) => ({
+                score: substatScore(type, roll.value, this.#table),
+                chance: roll.chance,
+                rollsPart: (index + 1) * ROLL_BASE ** slot,
+              }));
+        ways = ways.flatMap((way) =>
+          rolls.map((roll) => ({
+            types: way.types | bit(type),
+            rolls: way.rolls + roll.rollsPart,
+            added: way.added + roll.score,
+            chance: way.chance * roll.chance,
+          })),
+        );
+      }
+      for (const way of ways) {
+        const key = `${way.types},${way.rolls},${way.added}`;
+        const same = merged.get(key);
+        if (same) merged.set(key, { ...same, chance: same.chance + way.chance });
+        else merged.set(key, way);
+      }
+    }
+    return [...merged.values()];
   }
 
   /** What finishing an Echo with these Substat types adds to its Echo Score: on average, and at least. */

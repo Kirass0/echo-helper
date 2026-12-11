@@ -34,6 +34,28 @@ describe('an Upgrade Strategy job', () => {
     expect(jobs.built.finishingTables).toBe(built);
   });
 
+  it('rebuilds no finishing tables for Goal Chance and Goal threshold edits on unchanged weights', () => {
+    const goalChanceStrategy = (minChancePercent: number, minEchoScore: number) =>
+      upgradeStrategy([
+        { tuneStage: 2, rules: [UpgradeRule.goalChance(minChancePercent)] },
+        {
+          tuneStage: 5,
+          rules: [
+            UpgradeRule.substatRoll('Critical_Rate', 8.1),
+            UpgradeRule.echoScore(minEchoScore),
+          ],
+        },
+      ]);
+    const jobs = createUpgradeStrategyJobs();
+    jobs.run({ strategy: goalChanceStrategy(10, 5), table: critRate });
+    const built = jobs.built.finishingTables;
+    expect(built).toBeGreaterThan(0);
+
+    jobs.run({ strategy: goalChanceStrategy(25, 5), table: critRate });
+    jobs.run({ strategy: goalChanceStrategy(25, 7.5), table: critRate });
+    expect(jobs.built.finishingTables).toBe(built);
+  });
+
   it('builds them anew once the weights change', () => {
     const jobs = createUpgradeStrategyJobs();
     jobs.run({ strategy: chanceAtSecondStage(10, 5), table: critRate });

@@ -1,9 +1,13 @@
 import { scoreRolls, substatScore } from './echo';
-import { finishingEchoScoresFor, type SortedFinishingEchoScores } from './finishingEchoScores';
+import {
+  finishingEchoScoresFor,
+  sortedFinishingEchoScores,
+  type SortedFinishingEchoScores,
+} from './finishingEchoScores';
 import { MAX_TUNE_STAGE, SUBSTAT_TYPES, possibleRolls, type SubstatType } from './gameData';
-import { CompensatedSum, THRESHOLD_TOLERANCE, clamp01 } from './search';
+import { CompensatedSum, THRESHOLD_TOLERANCE, clamp01, firstAbove } from './search';
 import { roundTo12Decimals } from './rounding';
-import { RunHeap } from './sortedTable';
+import { RunHeap, addedEchoScores, chancesOf } from './sortedTable';
 import type { SubstatWeightTable } from './substatWeightTable';
 import { addTuningCosts, scaleTuningCost, tuningCost, type TuningCost } from './tuningCost';
 import { ruleGroupsByStage, type UpgradeRule, type UpgradeStrategy } from './upgradeStrategy';
@@ -34,8 +38,8 @@ export interface UpgradeStrategyResult {
 
 /**
  * The finishing tables an Upgrade Strategy pass reads, from an Echo Score of 0, keyed by a Weight Table's weights and
- * a Substat type set. Kept by the caller between calculations, it makes threshold and rule edits on an unchanged Weight
- * Table rebuild none of them.
+ * a Substat type set, and the added Echo Score tables Goal Chance rules read. Kept by the caller between calculations,
+ * it makes threshold and rule edits on an unchanged Weight Table rebuild none of them.
  *
  * Substat types weighted 0 add exactly 0 to every Echo Score, so type sets that differ only in which of them they hold
  * (Energy Regen aside, which the table tracks) have the same finishing table, and share it.
@@ -73,6 +77,41 @@ export class FinishingTableCache {
       this.#tables.set(key, finishing);
     }
     return finishing;
+  }
+
+  /**
+   * The Echo Scores added by every one of the `forced` Substat types and `toAdd` of the `pool` types, picked as a
+   * uniform set and rolled independently, with their chances. Energy Regen isn't tracked.
+   */
+  addedTable(
+    table: SubstatWeightTable,
+    forced: TypeSet,
+    pool: TypeSet,
+    toAdd: number,
+  ): SortedFinishingEchoScores {
+    const weights = SUBSTAT_TYPES.map((type) => table.weightOf(type));
+    const unweighted = SUBSTAT_TYPES.reduce(
+      (set, _, i) => (weights[i] === 0 ? set | (1 << i) : set),
+      0,
+    );
+    // Types weighted 0 add 0: forced ones add nothing, and which of them the pool holds doesn't matter.
+    const keptForced = forced & ~unweighted;
+    let keptPool = pool & ~unweighted;
+    let unweightedInPool = popCount(pool & unweighted);
+    SUBSTAT_TYPES.forEach((_, i) => {
+      if (unweightedInPool > 0 && (unweighted & (1 << i)) !== 0) {
+        keptPool |= 1 << i;
+        unweightedInPool--;
+      }
+    });
+    const key = `${weights.join(',')}|added ${keptForced} ${keptPool} ${toAdd}`;
+    let added = this.#tables.get(key);
+    if (!added) {
+      const scores = addedEchoScores(typesOf(keptPool), toAdd, table, typesOf(keptForced));
+      added = sortedFinishingEchoScores(scores.scores, chancesOf(scores, false));
+      this.#tables.set(key, added);
+    }
+    return added;
   }
 }
 
@@ -221,7 +260,7 @@ export function calculateUpgradeStrategy(
           else if (scoreGroups.length > 0)
             start = firstPassing(entries.scores, roll.score, (score) =>
               scoreGroups.some((ruleGroup) =>
-                ruleGroup.scoreRules.every((rule) => rule(types, score)),
+                ruleGroup.scoreRules.every((rule) => rule(types, rollKey, score)),
               ),
             );
           discards[tuneStage]!.add(chance * chanceBelow[start]!);
@@ -294,8 +333,8 @@ function chancesBelow(chances: Float64Array): Float64Array {
 }
 
 /**
- * The first entry whose Echo Score plus a roll passes. Echo Score and Target Chance rules pass from some Echo Score
- * up, so the entries that pass are a suffix of the ascending entries, found by bisection.
+ * The first entry whose Echo Score plus a roll passes. Echo Score, Target Chance and Goal Chance rules pass from some
+ * Echo Score up, so the entries that pass are a suffix of the ascending entries, found by bisection.
  */
 function firstPassing(
   scores: Float64Array,
@@ -419,7 +458,7 @@ interface ScoreAddedToFinish {
 }
 
 type KeyRule = (types: TypeSet, rollKey: number) => boolean;
-type ScoreRule = (types: TypeSet, score: number) => boolean;
+type ScoreRule = (types: TypeSet, rollKey: number, score: number) => boolean;
 
 /**
  * A Rule Group split into the rules that read only the Substat types and the roll key, and those that read the Echo
@@ -428,6 +467,33 @@ type ScoreRule = (types: TypeSet, score: number) => boolean;
 interface CompiledGroup {
   readonly keyRules: readonly KeyRule[];
   readonly scoreRules: readonly ScoreRule[];
+}
+
+/**
+ * A Rule Group of the Goal: the rules that read only the Substat types and the roll key, and the Echo Score its other
+ * rules need (-Infinity when they need none, Infinity when they can never pass).
+ */
+interface GoalGroup {
+  readonly keyRules: readonly KeyRule[];
+  readonly minEchoScore: number;
+}
+
+/**
+ * The Goal Chance of an Echo with given Substat types and Goal roll digits, as a function of its Echo Score: the
+ * chance of the ways to finish that meet the Goal whatever the Echo Score, plus, ascending, the Echo Score each other
+ * way to finish needs, with the chance of those below each index.
+ */
+interface GoalTable {
+  readonly always: number;
+  readonly needed: Float64Array;
+  readonly chancesBelow: Float64Array;
+}
+
+/** A table of added Echo Scores, whose entry adding `a` needs `shift - a`, with its chance times `chance`. */
+interface NeededRun {
+  readonly added: SortedFinishingEchoScores;
+  readonly shift: number;
+  readonly chance: number;
 }
 
 /** What the rules of one Upgrade Strategy read besides the Echo, and which parts of it they read from each Tune Stage on. */
@@ -447,6 +513,12 @@ class RuleContext {
   readonly #ruleGroupsAt: CompiledGroup[][];
   readonly #finishing = new Map<TypeSet, SortedFinishingEchoScores>();
   readonly #addedToFinish = new Map<TypeSet, ScoreAddedToFinish>();
+  // The Rule Groups at Tune Stage 5, which Goal Chance rules read.
+  readonly #goal: readonly GoalGroup[];
+  // The Substat types the Goal's rules name, and those of them its Substat Roll rules name.
+  readonly #goalTypes: TypeSet = 0;
+  readonly #goalRollTypes: TypeSet = 0;
+  readonly #goalTables = new StateGroupMap<GoalTable>();
 
   constructor(
     table: SubstatWeightTable,
@@ -475,6 +547,13 @@ class RuleContext {
         new Map(SUBSTAT_TYPES.map((type) => [type, this.#rollsOf(type, tuneStage)])),
     );
     this.#ruleGroupsAt = byStage.map((groups) => groups.map((rules) => this.#compile(rules)));
+    const goal = byStage[MAX_TUNE_STAGE]!;
+    for (const rule of goal.flat()) {
+      if (rule.kind === 'substatCount') this.#goalTypes |= typeSetOf(rule.substatTypes);
+      if (rule.kind === 'substatRoll') this.#goalRollTypes |= bit(rule.substatType);
+    }
+    this.#goalTypes |= this.#goalRollTypes;
+    this.#goal = goal.map((rules) => this.#compileGoalGroup(rules));
   }
 
   ruleGroupsAt(tuneStage: number): readonly CompiledGroup[] {
@@ -516,52 +595,170 @@ class RuleContext {
     return added;
   }
 
+  /** The Goal Chance of an Echo with these Substat types, roll digits and Echo Score; 1 without a Goal. */
+  goalChance(types: TypeSet, rollKey: number, score: number): number {
+    if (this.#goal.length === 0) return 1;
+    let goalRollKey = 0;
+    for (const type of typesOf(types & this.#goalRollTypes)) {
+      const slot = this.#rollSlots.get(type)!;
+      goalRollKey += digitOf(rollKey, slot) * ROLL_BASE ** slot;
+    }
+    let goalTable = this.#goalTables.get(types, goalRollKey);
+    if (!goalTable) {
+      goalTable = this.#buildGoalTable(types, goalRollKey);
+      this.#goalTables.set(types, goalRollKey, goalTable);
+    }
+    const { always, needed, chancesBelow } = goalTable;
+    return always + chancesBelow[firstAbove(needed, score + THRESHOLD_TOLERANCE)]!;
+  }
+
   #compile(rules: readonly UpgradeRule[]): CompiledGroup {
     const keyRules: KeyRule[] = [];
     const scoreRules: ScoreRule[] = [];
     for (const rule of rules) {
       switch (rule.kind) {
-        case 'substatCount': {
-          const bits = rule.substatTypes.map(bit);
-          keyRules.push((types) => {
-            let count = 0;
-            for (const typeBit of bits) if ((types & typeBit) !== 0) count++;
-            return count >= rule.count;
-          });
+        case 'substatCount':
+        case 'substatRoll':
+          keyRules.push(this.#keyRule(rule));
           break;
-        }
-        case 'substatRoll': {
-          const { substatType, minValue } = rule;
-          const typeBit = bit(substatType);
-          const slot = this.#rollSlots.get(substatType)!;
-          // The roll digits (index plus one) whose value reaches the threshold; values are ascending.
-          const lowestDigit =
-            possibleRolls(substatType).findIndex(
-              (roll) => roll.value >= minValue - THRESHOLD_TOLERANCE,
-            ) + 1;
-          keyRules.push(
-            (types, rollKey) =>
-              (types & typeBit) !== 0 && lowestDigit > 0 && digitOf(rollKey, slot) >= lowestDigit,
-          );
-          break;
-        }
         case 'echoScore': {
           const lowest = rule.minEchoScore - THRESHOLD_TOLERANCE;
-          scoreRules.push((_, score) => score >= lowest);
+          scoreRules.push((_types, _rollKey, score) => score >= lowest);
           break;
         }
         case 'targetChance': {
           const { targetScore } = rule;
           const lowest = rule.minChancePercent / 100 - THRESHOLD_TOLERANCE;
           scoreRules.push(
-            (types, score) =>
+            (types, _rollKey, score) =>
               this.finishingTable(types).chanceAtOrAbove(targetScore - score) >= lowest,
+          );
+          break;
+        }
+        case 'goalChance': {
+          const lowest = rule.minChancePercent / 100 - THRESHOLD_TOLERANCE;
+          scoreRules.push(
+            (types, rollKey, score) => this.goalChance(types, rollKey, score) >= lowest,
           );
           break;
         }
       }
     }
     return { keyRules, scoreRules };
+  }
+
+  #keyRule(rule: UpgradeRule & { kind: 'substatCount' | 'substatRoll' }): KeyRule {
+    if (rule.kind === 'substatCount') {
+      const bits = rule.substatTypes.map(bit);
+      return (types) => {
+        let count = 0;
+        for (const typeBit of bits) if ((types & typeBit) !== 0) count++;
+        return count >= rule.count;
+      };
+    }
+    const { substatType, minValue } = rule;
+    const typeBit = bit(substatType);
+    const slot = this.#rollSlots.get(substatType)!;
+    // The roll digits (index plus one) whose value reaches the threshold; values are ascending.
+    const lowestDigit =
+      possibleRolls(substatType).findIndex((roll) => roll.value >= minValue - THRESHOLD_TOLERANCE) +
+      1;
+    return (types, rollKey) =>
+      (types & typeBit) !== 0 && lowestDigit > 0 && digitOf(rollKey, slot) >= lowestDigit;
+  }
+
+  // A fully tuned Echo's Target Chance is 1 at or above the Target Score and 0 below it.
+  #compileGoalGroup(rules: readonly UpgradeRule[]): GoalGroup {
+    const keyRules: KeyRule[] = [];
+    let minEchoScore = -Infinity;
+    for (const rule of rules) {
+      switch (rule.kind) {
+        case 'substatCount':
+        case 'substatRoll':
+          keyRules.push(this.#keyRule(rule));
+          break;
+        case 'echoScore':
+          minEchoScore = Math.max(minEchoScore, rule.minEchoScore);
+          break;
+        case 'targetChance': {
+          const lowest = rule.minChancePercent / 100 - THRESHOLD_TOLERANCE;
+          if (lowest > 1) minEchoScore = Infinity;
+          else if (lowest > 0) minEchoScore = Math.max(minEchoScore, rule.targetScore);
+          break;
+        }
+        case 'goalChance':
+          throw new RangeError(`A Goal Chance rule can't be at Tune Stage ${MAX_TUNE_STAGE}.`);
+      }
+    }
+    return { keyRules, minEchoScore };
+  }
+
+  /** The Echo Score the Goal needs of an Echo with these Substat types and roll digits once fully tuned. */
+  #goalMinEchoScore(types: TypeSet, rollKey: number): number {
+    let min = Infinity;
+    for (const { keyRules, minEchoScore } of this.#goal)
+      if (minEchoScore < min && keyRules.every((rule) => rule(types, rollKey))) min = minEchoScore;
+    return min;
+  }
+
+  /**
+   * Splits the ways to finish by the Goal's Substat types they add and the rolls of its Substat Roll types among them,
+   * which decide the Echo Score the Goal needs; the other types they add only add Echo Score.
+   */
+  #buildGoalTable(types: TypeSet, rollKey: number): GoalTable {
+    const missing = ALL_TYPES & ~types;
+    const toAdd = MAX_TUNE_STAGE - popCount(types);
+    const goalMissing = missing & this.#goalTypes;
+    const others = missing & ~this.#goalTypes;
+    const otherCount = popCount(others);
+    const finishes = binomial(popCount(missing), toAdd);
+    const runs: NeededRun[] = [];
+    let always = 0;
+    // Each set of the Goal's types the Echo can finish with, from all of them down to none.
+    for (let goalAdded = goalMissing; ; goalAdded = (goalAdded - 1) & goalMissing) {
+      const fromOthers = toAdd - popCount(goalAdded);
+      if (fromOthers >= 0 && fromOthers <= otherCount) {
+        const added = this.#cache.addedTable(
+          this.#table,
+          goalAdded & ~this.#goalRollTypes,
+          others,
+          fromOthers,
+        );
+        const finalTypes = types | goalAdded;
+        const visit = (
+          rolled: readonly SubstatType[],
+          key: number,
+          score: number,
+          chance: number,
+        ) => {
+          const [type, ...rest] = rolled;
+          if (type === undefined) {
+            const minEchoScore = this.#goalMinEchoScore(finalTypes, key);
+            if (minEchoScore === -Infinity) always += chance;
+            else if (minEchoScore !== Infinity)
+              runs.push({ added, shift: minEchoScore - score, chance });
+            return;
+          }
+          const slot = this.#rollSlots.get(type)!;
+          possibleRolls(type).forEach((roll, index) =>
+            visit(
+              rest,
+              key + (index + 1) * ROLL_BASE ** slot,
+              score + substatScore(type, roll.value, this.#table),
+              chance * roll.chance,
+            ),
+          );
+        };
+        visit(
+          typesOf(goalAdded & this.#goalRollTypes),
+          rollKey,
+          0,
+          binomial(otherCount, fromOthers) / finishes,
+        );
+      }
+      if (goalAdded === 0) break;
+    }
+    return { always, ...neededEchoScores(runs) };
   }
 
   #calculateScoreAddedToFinish(types: TypeSet): ScoreAddedToFinish {
@@ -595,6 +792,48 @@ class RuleContext {
     }
     return scoreRolls(type, this.#table).map((roll) => ({ ...roll, rollKeyPart: 0 }));
   }
+}
+
+const ALL_TYPES: TypeSet = (1 << SUBSTAT_TYPES.length) - 1;
+
+function binomial(n: number, k: number): number {
+  let result = 1;
+  for (let i = 1; i <= k; i++) result = (result * (n - k + i)) / i;
+  return result;
+}
+
+/** The Echo Score each way to finish in the runs needs, ascending, with the chance below each; equal needs combine. */
+function neededEchoScores(runs: readonly NeededRun[]): {
+  needed: Float64Array;
+  chancesBelow: Float64Array;
+} {
+  // Each run is read from its highest added Echo Score down, so its needs ascend.
+  const at = Int32Array.from(runs, (run) => run.added.scores.length - 1);
+  const capacity = runs.reduce((sum, run) => sum + run.added.scores.length, 0);
+  const needed = new Float64Array(capacity);
+  const chances = new Float64Array(capacity);
+  const heap = new RunHeap(runs.length);
+  runs.forEach((run, r) => heap.push(r, run.shift - run.added.scores[at[r]!]!));
+  let n = -1;
+  let last = NaN;
+  while (heap.size > 0) {
+    const r = heap.topRun;
+    const need = heap.topKey;
+    const run = runs[r]!;
+    const i = at[r]!;
+    const chance = run.added.chances[i]! * run.chance;
+    if (need === last) chances[n]! += chance;
+    else {
+      needed[++n] = last = need;
+      chances[n] = chance;
+    }
+    if (i > 0) {
+      at[r] = i - 1;
+      heap.advanceTop(run.shift - run.added.scores[i - 1]!);
+    } else heap.popTop();
+  }
+  const length = n + 1;
+  return { needed: needed.slice(0, length), chancesBelow: chancesBelow(chances.slice(0, length)) };
 }
 
 function digitOf(rollKey: number, slot: number): number {
