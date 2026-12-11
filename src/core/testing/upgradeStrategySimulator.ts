@@ -3,11 +3,9 @@ import {
   MAX_TUNE_STAGE,
   SUBSTAT_TYPES,
   echoScore,
-  finishingEchoScores,
   possibleRolls,
   referenceRoll,
   seededRandom,
-  type FinishingEchoScores,
   type SubstatType,
   type SubstatWeightTable,
   type UpgradeRule,
@@ -26,26 +24,10 @@ export function tuneFreshEchoes(
   seed: number,
 ): { successRate: number; discardRates: number[]; successfulEchoScores: number[] } {
   const random = seededRandom(seed);
-  const finishingByTypes = new Map<string, { finishing: FinishingEchoScores; score: number }>();
   const discards = new Array<number>(MAX_TUNE_STAGE + 1).fill(0);
   const successfulEchoScores: number[] = [];
 
-  // Read from the finishing tables rather than sampled, as the Echo Evaluation tests already check them against their
-  // own oracle.
-  const targetChance = (echo: Echo, targetScore: number) => {
-    // Every Echo with the same Substat types adds the same Echo Scores, so one table per type set, shifted by the
-    // Echo Score.
-    const types = SUBSTAT_TYPES.filter((type) => echo.substats.has(type)).join(',');
-    const score = echoScore(echo, table);
-    let cached = finishingByTypes.get(types);
-    if (!cached) {
-      cached = { finishing: finishingEchoScores(echo, table), score };
-      finishingByTypes.set(types, cached);
-    }
-    return cached.finishing.chanceAtOrAbove(targetScore - score + cached.score);
-  };
-
-  // Counted rather than sampled too: every way the Echo can finish, as the Substat types it adds, the values of those
+  // Counted rather than sampled: every way the Echo can finish, as the Substat types it adds, the values of those
   // the Goal's Substat Roll rules name, and the Echo Score it adds, kept per Echo as the Echo Score each needs.
   const goal = strategy.ruleGroups.filter((group) => group.tuneStage === MAX_TUNE_STAGE);
   const goalRollTypes = new Set(
@@ -142,9 +124,8 @@ export function tuneFreshEchoes(
         case 'echoScore':
           needed = Math.max(needed, rule.minEchoScore - added);
           break;
-        case 'targetChance':
         case 'goalChance':
-          throw new Error(`The simulator doesn't read ${rule.kind} rules in a Goal.`);
+          throw new Error(`The simulator doesn't read Goal Chance rules in a Goal.`);
       }
     }
     return needed;
@@ -160,10 +141,6 @@ export function tuneFreshEchoes(
       }
       case 'echoScore':
         return echoScore(echo, table) >= rule.minEchoScore - THRESHOLD_TOLERANCE;
-      case 'targetChance':
-        return (
-          targetChance(echo, rule.targetScore) >= rule.minChancePercent / 100 - THRESHOLD_TOLERANCE
-        );
       case 'goalChance':
         return goalChance(echo) >= rule.minChancePercent / 100 - THRESHOLD_TOLERANCE;
     }

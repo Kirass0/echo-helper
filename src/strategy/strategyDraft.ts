@@ -5,8 +5,7 @@ import type { RuleGroup, UpgradeRule, UpgradeStrategy } from '../core/upgradeStr
 import { SUBSTAT_DISPLAY_ORDER, SUBSTAT_NAMES } from '../evaluation/substats';
 import { INVALID_NUMBER_MESSAGE, parseNonNegativeNumber } from '../ui/nonNegativeNumber';
 
-// The Core's old Target Chance kind is never edited: Goal Chance took its place.
-export type RuleKind = Exclude<UpgradeRule['kind'], 'targetChance'>;
+export type RuleKind = UpgradeRule['kind'];
 
 /** Each kind of rule by the name its picker shows, in the picker's order. */
 export const RULE_KIND_NAMES: Readonly<Record<RuleKind, string>> = {

@@ -15,12 +15,6 @@ export type UpgradeRule =
   | { readonly kind: 'substatRoll'; readonly substatType: SubstatType; readonly minValue: number }
   /** The Echo Score is at least `minEchoScore`. */
   | { readonly kind: 'echoScore'; readonly minEchoScore: number }
-  /** The Target Chance for `targetScore` is at least `minChancePercent`, from 0 to 100. */
-  | {
-      readonly kind: 'targetChance';
-      readonly minChancePercent: number;
-      readonly targetScore: number;
-    }
   /**
    * The Goal Chance is at least `minChancePercent`, from 0 to 100: the chance that the Echo, once fully tuned, passes
    * at least one Rule Group at Tune Stage 5 (the Goal). Without a Goal the Goal Chance is 100%. Not allowed at Tune
@@ -41,11 +35,6 @@ export const UpgradeRule = {
     minValue,
   }),
   echoScore: (minEchoScore: number): UpgradeRule => ({ kind: 'echoScore', minEchoScore }),
-  targetChance: (minChancePercent: number, targetScore: number): UpgradeRule => ({
-    kind: 'targetChance',
-    minChancePercent,
-    targetScore,
-  }),
   goalChance: (minChancePercent: number): UpgradeRule => ({ kind: 'goalChance', minChancePercent }),
 };
 

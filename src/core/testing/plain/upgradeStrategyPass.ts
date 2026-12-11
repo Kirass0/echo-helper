@@ -1,7 +1,6 @@
 // The plain Map-based port (spec §3, "Order of work"), kept in test code as the exact reference the fast Core is
 // checked against. It never ships: only tests import it.
 import { scoreRolls, substatScore } from '../../echo';
-import { finishingEchoScoresFor, type FinishingEchoScores } from './finishingEchoScores';
 import { MAX_TUNE_STAGE, SUBSTAT_TYPES, possibleRolls, type SubstatType } from '../../gameData';
 import { roundTo12Decimals } from '../../rounding';
 import { THRESHOLD_TOLERANCE, clamp01 } from '../../search';
@@ -30,43 +29,11 @@ export interface UpgradeStrategyResult {
   readonly lowestSuccessfulEchoScore: number | null;
 }
 
-/**
- * The finishing tables an Upgrade Strategy pass reads, from an Echo Score of 0, keyed by a Weight Table's weights and
- * a Substat type set. Kept by the caller between calculations, it makes threshold and rule edits on an unchanged Weight
- * Table rebuild none of them.
- */
-export class FinishingTableCache {
-  readonly #tables = new Map<string, FinishingEchoScores>();
-
-  /** How many finishing tables have been built. */
-  get size(): number {
-    return this.#tables.size;
-  }
-
-  clear(): void {
-    this.#tables.clear();
-  }
-
-  /** The finishing table of an Echo with these Substat types and an Echo Score of 0. */
-  finishingTable(table: SubstatWeightTable, types: readonly SubstatType[]): FinishingEchoScores {
-    const ordered = SUBSTAT_TYPES.filter((type) => types.includes(type));
-    const key = `${SUBSTAT_TYPES.map((type) => table.weightOf(type)).join(',')}|${ordered.join(',')}`;
-    let finishing = this.#tables.get(key);
-    if (!finishing) {
-      finishing = finishingEchoScoresFor(ordered, 0, table);
-      this.#tables.set(key, finishing);
-    }
-    return finishing;
-  }
-}
-
 export interface UpgradeStrategyOptions {
   /** Aborting it stops the calculation with the signal's reason (an `AbortError` by default). */
   readonly signal?: AbortSignal | undefined;
   /** Called with the share done, in (0, 1], after each Tune Stage up to the last one with rules, and with 1 at the end. */
   readonly onProgress?: ((progress: number) => void) | undefined;
-  /** The finishing tables to reuse; without it, each calculation builds its own. */
-  readonly cache?: FinishingTableCache | undefined;
 }
 
 // TunedEcho.Rolls holds, per Substat type a Substat Roll rule names, the index of its roll plus one in a base-16 digit.
@@ -110,14 +77,14 @@ interface StateChance {
 export function calculateUpgradeStrategy(
   strategy: UpgradeStrategy,
   table: SubstatWeightTable,
-  { signal, onProgress, cache = new FinishingTableCache() }: UpgradeStrategyOptions = {},
+  { signal, onProgress }: UpgradeStrategyOptions = {},
 ): UpgradeStrategyResult {
   signal?.throwIfAborted();
   const byStage = ruleGroupsByStage(strategy);
   let lastRuleStage = 0;
   for (let tuneStage = 1; tuneStage <= MAX_TUNE_STAGE; tuneStage++)
     if (byStage[tuneStage]!.length > 0) lastRuleStage = tuneStage;
-  const context = new RuleContext(table, byStage, cache);
+  const context = new RuleContext(table, byStage);
   const keyOf = (echo: TunedEcho) => `${echo.types},${echo.score},${echo.rolls}`;
   let states = new Map<string, [TunedEcho, StateChance]>([
     [
@@ -227,11 +194,6 @@ function passes(rule: UpgradeRule, echo: TunedEcho, context: RuleContext): boole
     }
     case 'echoScore':
       return echo.score >= rule.minEchoScore - THRESHOLD_TOLERANCE;
-    case 'targetChance':
-      return (
-        context.targetChance(echo, rule.targetScore) >=
-        rule.minChancePercent / 100 - THRESHOLD_TOLERANCE
-      );
     case 'goalChance':
       return context.goalChance(echo) >= rule.minChancePercent / 100 - THRESHOLD_TOLERANCE;
   }
@@ -274,7 +236,6 @@ interface WayToFinish {
 /** What the rules of one Upgrade Strategy read besides the Echo, and which parts of it they read from each Tune Stage on. */
 class RuleContext {
   readonly #table: SubstatWeightTable;
-  readonly #cache: FinishingTableCache;
   // The digit of each Substat type a Substat Roll rule names in TunedEcho.rolls, or -1.
   readonly #rollSlots = new Map<SubstatType, number>();
   // Indexed by Tune Stage, with an extra entry past the last: what rules at that Tune Stage or later read.
@@ -294,16 +255,13 @@ class RuleContext {
   constructor(
     table: SubstatWeightTable,
     byStage: readonly (readonly (readonly UpgradeRule[])[])[],
-    cache: FinishingTableCache,
   ) {
     this.#table = table;
-    this.#cache = cache;
     for (let tuneStage = MAX_TUNE_STAGE; tuneStage >= 1; tuneStage--) {
       this.#scoreReadFrom[tuneStage] = this.#scoreReadFrom[tuneStage + 1]!;
       this.#slotsReadFrom[tuneStage] = new Set(this.#slotsReadFrom[tuneStage + 1]);
       for (const rule of byStage[tuneStage]!.flat()) {
-        if (rule.kind === 'echoScore' || rule.kind === 'targetChance')
-          this.#scoreReadFrom[tuneStage] = true;
+        if (rule.kind === 'echoScore') this.#scoreReadFrom[tuneStage] = true;
         if (rule.kind === 'substatRoll') {
           let slot = this.#rollSlots.get(rule.substatType);
           if (slot === undefined)
@@ -343,14 +301,6 @@ class RuleContext {
     return possibleRolls(type)[index]!.value;
   }
 
-  finishingTable(types: number): FinishingEchoScores {
-    return this.#cache.finishingTable(this.#table, typesOf(types));
-  }
-
-  targetChance(echo: TunedEcho, targetScore: number): number {
-    return this.finishingTable(echo.types).chanceAtOrAbove(targetScore - echo.score);
-  }
-
   /**
    * The chance that the Echo, once fully tuned, passes a Rule Group at Tune Stage 5: summed over every way to finish,
    * as its Substat types, its roll digits and the Echo Score it adds. 1 without Rule Groups at Tune Stage 5.
@@ -363,7 +313,8 @@ class RuleContext {
       finishes = this.#waysToFinish(echo);
       this.#finishes.set(key, finishes);
     }
-    const chanceKey = `${key},${echo.score}`;
+    // A Goal that doesn't read the Echo Score has one chance for every Echo Score.
+    const chanceKey = this.#scoreReadFrom[MAX_TUNE_STAGE] ? `${key},${echo.score}` : key;
     let chance = this.#goalChances.get(chanceKey);
     if (chance === undefined) {
       chance = 0;

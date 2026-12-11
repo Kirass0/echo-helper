@@ -4,4 +4,4 @@
 export { echoScoreDistribution } from './echoScoreDistribution';
 export { finishingEchoScores, finishingEchoScoresFor } from './finishingEchoScores';
 export { evaluateEcho } from './evaluateEcho';
-export { FinishingTableCache, calculateUpgradeStrategy } from './upgradeStrategyPass';
+export { calculateUpgradeStrategy } from './upgradeStrategyPass';

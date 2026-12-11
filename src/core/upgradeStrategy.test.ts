@@ -107,10 +107,10 @@ function expectCost(expected: CostPerSuccessfulEcho, actual: CostPerSuccessfulEc
 
 const oracleCases: [string, UpgradeStrategy, SubstatWeightTable][] = [
   [
-    'Crit Target Chance and Echo Score',
+    'Crit Goal Chance and Echo Score',
     strategyWith(
       [2, UpgradeRule.echoScore(1)],
-      [3, UpgradeRule.targetChance(20, 10)],
+      [3, UpgradeRule.goalChance(20)],
       [5, UpgradeRule.echoScore(8)],
     ),
     critTable,
@@ -125,10 +125,10 @@ const oracleCases: [string, UpgradeStrategy, SubstatWeightTable][] = [
     resonatorTable,
   ],
   [
-    'Resonator Target Chance at 1 and 4',
+    'Resonator Goal Chance at 1 and 4',
     strategyWith(
-      [1, UpgradeRule.targetChance(20, 8)],
-      [4, UpgradeRule.targetChance(25, 14)],
+      [1, UpgradeRule.goalChance(20)],
+      [4, UpgradeRule.goalChance(25)],
       [5, UpgradeRule.substatRoll('Atk_Percent', 7.9)],
     ),
     resonatorTable,
@@ -147,8 +147,9 @@ const oracleCases: [string, UpgradeStrategy, SubstatWeightTable][] = [
       [2, [UpgradeRule.substatCount(1, 'Critical_Rate', 'Critical_Damage')]],
       [2, [UpgradeRule.substatRoll('Atk_Percent', 8.6), UpgradeRule.echoScore(4)]],
       [4, [UpgradeRule.substatCount(2, 'Critical_Rate', 'Critical_Damage')]],
-      [4, [UpgradeRule.targetChance(20, 14)]],
+      [4, [UpgradeRule.goalChance(20)]],
       [4, [UpgradeRule.substatRoll('Critical_Rate', 9.3), UpgradeRule.echoScore(10)]],
+      [5, [UpgradeRule.echoScore(14)]],
     ),
     resonatorTable,
   ],
@@ -333,13 +334,15 @@ describe('calculateUpgradeStrategy', () => {
     expectClose(alone.lowestSuccessfulEchoScore, later.lowestSuccessfulEchoScore!);
   });
 
-  it('a Target Chance rule only in a later Rule Group decides with its chance', () => {
-    // The first Rule Group can never pass, so the result is that of the Target Chance rule alone.
-    const alone = calculate(strategyWith([3, UpgradeRule.targetChance(20, 10)]));
+  it('a Goal Chance rule only in a later Rule Group decides with its chance', () => {
+    // The first Rule Group can never pass, so the result is that of the Goal Chance rule alone.
+    const goal: [number, UpgradeRule[]] = [5, [UpgradeRule.echoScore(10)]];
+    const alone = calculate(strategyWithGroups([3, [UpgradeRule.goalChance(20)]], goal));
     const later = calculate(
       strategyWithGroups(
         [3, [UpgradeRule.echoScore(1_000)]],
-        [3, [UpgradeRule.targetChance(20, 10)]],
+        [3, [UpgradeRule.goalChance(20)]],
+        goal,
       ),
     );
 
@@ -503,35 +506,20 @@ describe('calculateUpgradeStrategy', () => {
     },
   );
 
-  it.each([
-    [34, 12.0 / 13],
-    [100.0 / 3, 0], // exactly the chance without Crit Rate
-    [33, 0],
-  ])(
-    'a Target Chance rule discards Echoes whose Target Chance is too low (%d%%)',
-    (minChancePercent, discardRate) => {
-      // Any Crit Rate reaches the Target Score; an Echo without it at Tune Stage 1 gets it in 4 of the 12 other types.
-      const result = calculate(
-        strategyWith([1, UpgradeRule.targetChance(minChancePercent, 0.1)]),
-        critRateTable,
-      );
-
-      expectDiscards(result, discardRate, 0, 0, 0, 0);
-      expectClose(result.successRate, 1 - discardRate);
-    },
-  );
-
-  it('a Target Chance rule that is always met keeps every Echo, and an unreachable one discards them', () => {
-    const unreachable = calculate(strategyWith([3, UpgradeRule.targetChance(1, 1_000)]));
-    const alwaysMet = calculate(strategyWith([3, UpgradeRule.targetChance(0, 1_000)]));
+  it('a Goal Chance rule of 0% keeps every Echo, and one for an unreachable Goal discards them', () => {
+    const unreachableGoal: [number, UpgradeRule] = [5, UpgradeRule.echoScore(1_000)];
+    const unreachable = calculate(strategyWith([3, UpgradeRule.goalChance(1)], unreachableGoal));
+    const alwaysMet = calculate(strategyWith([3, UpgradeRule.goalChance(0)], unreachableGoal));
 
     expectDiscards(unreachable, 0, 0, 1, 0, 0);
-    expectClose(alwaysMet.successRate, 1.0);
+    expectDiscards(alwaysMet, 0, 0, 0, 0, 1);
   });
 
-  it('a Target Chance rule above 100% discards every Echo at its Tune Stage', () => {
-    // Target Score 0 is always reached, so only the impossible chance discards.
-    const result = calculate(strategyWith([2, UpgradeRule.targetChance(101, 0)]));
+  it('a Goal Chance rule above 100% discards every Echo at its Tune Stage', () => {
+    // A Goal of Echo Score 0 is always met, so only the impossible chance discards.
+    const result = calculate(
+      strategyWith([2, UpgradeRule.goalChance(101)], [5, UpgradeRule.echoScore(0)]),
+    );
 
     expect(result.successRate).toBe(0.0);
     expectDiscards(result, 0, 1, 0, 0, 0);

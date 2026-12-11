@@ -1,9 +1,5 @@
 import { scoreRolls, substatScore } from './echo';
-import {
-  finishingEchoScoresFor,
-  sortedFinishingEchoScores,
-  type SortedFinishingEchoScores,
-} from './finishingEchoScores';
+import { sortedFinishingEchoScores, type SortedFinishingEchoScores } from './finishingEchoScores';
 import { MAX_TUNE_STAGE, SUBSTAT_TYPES, possibleRolls, type SubstatType } from './gameData';
 import { CompensatedSum, THRESHOLD_TOLERANCE, clamp01, firstAbove } from './search';
 import { roundTo12Decimals } from './rounding';
@@ -37,12 +33,9 @@ export interface UpgradeStrategyResult {
 }
 
 /**
- * The finishing tables an Upgrade Strategy pass reads, from an Echo Score of 0, keyed by a Weight Table's weights and
- * a Substat type set, and the added Echo Score tables Goal Chance rules read. Kept by the caller between calculations,
- * it makes threshold and rule edits on an unchanged Weight Table rebuild none of them.
- *
- * Substat types weighted 0 add exactly 0 to every Echo Score, so type sets that differ only in which of them they hold
- * (Energy Regen aside, which the table tracks) have the same finishing table, and share it.
+ * The finishing tables Goal Chance rules read: the Echo Scores finishing an Echo adds, keyed by a Weight Table's
+ * weights and the Substat types that can be added. Kept by the caller between calculations, it makes threshold and
+ * rule edits on an unchanged Weight Table rebuild none of them.
  */
 export class FinishingTableCache {
   readonly #tables = new Map<string, SortedFinishingEchoScores>();
@@ -61,22 +54,6 @@ export class FinishingTableCache {
 
   clear(): void {
     this.#tables.clear();
-  }
-
-  /** The finishing table of an Echo with these Substat types and an Echo Score of 0. */
-  finishingTable(
-    table: SubstatWeightTable,
-    types: readonly SubstatType[],
-  ): SortedFinishingEchoScores {
-    const weights = SUBSTAT_TYPES.map((type) => table.weightOf(type));
-    const shared = sharedTypes(typeSetOf(types), weights);
-    const key = `${weights.join(',')}|${shared}`;
-    let finishing = this.#tables.get(key);
-    if (!finishing) {
-      finishing = finishingEchoScoresFor(typesOf(shared), 0, table);
-      this.#tables.set(key, finishing);
-    }
-    return finishing;
   }
 
   /**
@@ -113,26 +90,6 @@ export class FinishingTableCache {
     }
     return added;
   }
-}
-
-/**
- * The type set whose finishing table a type set shares: its Substat types weighted 0, other than Energy Regen, are
- * replaced by as many of the first such types.
- */
-function sharedTypes(types: TypeSet, weights: readonly number[]): TypeSet {
-  let shared = types;
-  let unweighted = 0;
-  SUBSTAT_TYPES.forEach((type, i) => {
-    if (weights[i] !== 0 || type === 'Energy_Regen') return;
-    if ((types & (1 << i)) !== 0) unweighted++;
-    shared &= ~(1 << i);
-  });
-  SUBSTAT_TYPES.forEach((type, i) => {
-    if (unweighted === 0 || weights[i] !== 0 || type === 'Energy_Regen') return;
-    shared |= 1 << i;
-    unweighted--;
-  });
-  return shared;
 }
 
 export interface UpgradeStrategyOptions {
@@ -333,7 +290,7 @@ function chancesBelow(chances: Float64Array): Float64Array {
 }
 
 /**
- * The first entry whose Echo Score plus a roll passes. Echo Score, Target Chance and Goal Chance rules pass from some
+ * The first entry whose Echo Score plus a roll passes. Echo Score and Goal Chance rules pass from some
  * Echo Score up, so the entries that pass are a suffix of the ascending entries, found by bisection.
  */
 function firstPassing(
@@ -511,7 +468,6 @@ class RuleContext {
   // Indexed by Tune Stage, then Substat type.
   readonly #rollsAt: Map<SubstatType, PassRoll[]>[];
   readonly #ruleGroupsAt: CompiledGroup[][];
-  readonly #finishing = new Map<TypeSet, SortedFinishingEchoScores>();
   readonly #addedToFinish = new Map<TypeSet, ScoreAddedToFinish>();
   // The Rule Groups at Tune Stage 5, which Goal Chance rules read.
   readonly #goal: readonly GoalGroup[];
@@ -531,8 +487,7 @@ class RuleContext {
       this.#scoreReadFrom[tuneStage] = this.#scoreReadFrom[tuneStage + 1]!;
       this.#slotsReadFrom[tuneStage] = new Set(this.#slotsReadFrom[tuneStage + 1]);
       for (const rule of byStage[tuneStage]!.flat()) {
-        if (rule.kind === 'echoScore' || rule.kind === 'targetChance')
-          this.#scoreReadFrom[tuneStage] = true;
+        if (rule.kind === 'echoScore') this.#scoreReadFrom[tuneStage] = true;
         if (rule.kind === 'substatRoll') {
           let slot = this.#rollSlots.get(rule.substatType);
           if (slot === undefined)
@@ -577,15 +532,6 @@ class RuleContext {
     return this.#rollsAt[tuneStage]!.get(type)!;
   }
 
-  finishingTable(types: TypeSet): SortedFinishingEchoScores {
-    let finishing = this.#finishing.get(types);
-    if (!finishing) {
-      finishing = this.#cache.finishingTable(this.#table, typesOf(types));
-      this.#finishing.set(types, finishing);
-    }
-    return finishing;
-  }
-
   scoreAddedToFinish(types: TypeSet): ScoreAddedToFinish {
     let added = this.#addedToFinish.get(types);
     if (!added) {
@@ -626,15 +572,6 @@ class RuleContext {
           scoreRules.push((_types, _rollKey, score) => score >= lowest);
           break;
         }
-        case 'targetChance': {
-          const { targetScore } = rule;
-          const lowest = rule.minChancePercent / 100 - THRESHOLD_TOLERANCE;
-          scoreRules.push(
-            (types, _rollKey, score) =>
-              this.finishingTable(types).chanceAtOrAbove(targetScore - score) >= lowest,
-          );
-          break;
-        }
         case 'goalChance': {
           const lowest = rule.minChancePercent / 100 - THRESHOLD_TOLERANCE;
           scoreRules.push(
@@ -667,7 +604,6 @@ class RuleContext {
       (types & typeBit) !== 0 && lowestDigit > 0 && digitOf(rollKey, slot) >= lowestDigit;
   }
 
-  // A fully tuned Echo's Target Chance is 1 at or above the Target Score and 0 below it.
   #compileGoalGroup(rules: readonly UpgradeRule[]): GoalGroup {
     const keyRules: KeyRule[] = [];
     let minEchoScore = -Infinity;
@@ -680,12 +616,6 @@ class RuleContext {
         case 'echoScore':
           minEchoScore = Math.max(minEchoScore, rule.minEchoScore);
           break;
-        case 'targetChance': {
-          const lowest = rule.minChancePercent / 100 - THRESHOLD_TOLERANCE;
-          if (lowest > 1) minEchoScore = Infinity;
-          else if (lowest > 0) minEchoScore = Math.max(minEchoScore, rule.targetScore);
-          break;
-        }
         case 'goalChance':
           throw new RangeError(`A Goal Chance rule can't be at Tune Stage ${MAX_TUNE_STAGE}.`);
       }

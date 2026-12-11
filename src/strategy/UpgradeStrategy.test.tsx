@@ -354,7 +354,7 @@ describe('a rule', () => {
     expect(stage(1)).not.toHaveTextContent('Enter');
   });
 
-  it('offers Goal Chance at Tune Stages 1–4 but not at 5, and Target Chance nowhere', async () => {
+  it('offers Goal Chance at Tune Stages 1–4 but not at 5', async () => {
     const user = await openWithTable();
     const kinds = (n: number) =>
       within(within(stage(n)).getByRole('combobox', { name: 'Kind of rule' }))
