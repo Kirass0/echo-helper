@@ -1,9 +1,10 @@
 // Loads the golden fixtures exported from the C# Core (tools/golden-export) and maps the C# field names to the
 // glossary's: Echo Value -> Echo Score, Value Table -> Substat Weight Table, Target Value -> Target Score,
-// Kept -> Successful, ChanceToReachTarget -> Target Chance.
+// Kept -> Successful, ChanceToReachTarget -> Target Chance, and a Chance rule -> a Goal Chance rule.
 
 import { readFileSync } from 'node:fs';
 import { Echo, type SubstatType } from '../index';
+import { MAX_TUNE_STAGE } from '../gameData';
 import { substatWeightTable, type SubstatWeightTable } from '../substatWeightTable';
 import type { EchoEvaluation, DistributionPoint } from '../evaluateEcho';
 import { upgradeStrategy, type UpgradeRule, type UpgradeStrategy } from '../upgradeStrategy';
@@ -187,7 +188,12 @@ export function loadEchoEvaluationFixtures(): EchoEvaluationFixture[] {
   });
 }
 
-function ruleOf(rule: CsRule): UpgradeRule {
+/**
+ * A C# rule as an Upgrade Rule. The C# Core has only the old Chance rule, which means the same as a Goal Chance rule
+ * when its Target Value equals the Goal: one Rule Group at Tune Stage 5 holding one Echo Score rule with that value.
+ * `goalScore` is that Echo Score rule's value, or null when the Goal isn't of that shape.
+ */
+function ruleOf(rule: CsRule, goalScore: number | null, strategyName: string): UpgradeRule {
   switch (rule.Kind) {
     case 'MustHave':
       return { kind: 'substatCount', count: rule.SubstatCount, substatTypes: rule.SubstatTypes };
@@ -196,28 +202,44 @@ function ruleOf(rule: CsRule): UpgradeRule {
     case 'MinEchoValue':
       return { kind: 'echoScore', minEchoScore: rule.MinEchoValue };
     case 'Chance':
-      return {
-        kind: 'targetChance',
-        minChancePercent: rule.MinChancePercent,
-        targetScore: rule.TargetValue,
-      };
+      if (rule.TargetValue !== goalScore)
+        throw new Error(
+          `${strategyName} has a Chance rule for ${rule.TargetValue}, which isn't a Goal of one Echo Score rule with that value.`,
+        );
+      return { kind: 'goalChance', minChancePercent: rule.MinChancePercent };
     default:
       throw new Error(`Unknown rule kind ${(rule as { Kind: string }).Kind}.`);
   }
 }
 
-export function loadUpgradeStrategyFixtures(): UpgradeStrategyFixture[] {
-  const fixture = readGoldenFixture('upgrade-strategy.json') as CsUpgradeStrategy;
+/** The value of the Goal's one Echo Score rule, or null when the Goal isn't one Rule Group holding just that. */
+function goalScoreOf(
+  ruleGroups: CsUpgradeStrategy['Strategies'][number]['RuleGroups'],
+): number | null {
+  const goal = ruleGroups.filter(({ TuneStage }) => TuneStage === MAX_TUNE_STAGE);
+  if (goal.length !== 1 || goal[0]!.Rules.length !== 1) return null;
+  const [rule] = goal[0]!.Rules;
+  return rule!.Kind === 'MinEchoValue' ? rule!.MinEchoValue : null;
+}
+
+/** The Upgrade Strategy cases, from the exported file or from a given fixture of its shape. */
+export function loadUpgradeStrategyFixtures(
+  json: unknown = readGoldenFixture('upgrade-strategy.json'),
+): UpgradeStrategyFixture[] {
+  const fixture = json as CsUpgradeStrategy;
   const tables = fixture.ValueTables.map(weightTableOf);
-  const strategies = fixture.Strategies.map(({ Name, RuleGroups }) => ({
-    name: Name,
-    strategy: upgradeStrategy(
-      RuleGroups.map(({ TuneStage, Rules }) => ({
-        tuneStage: TuneStage,
-        rules: Rules.map(ruleOf),
-      })),
-    ),
-  }));
+  const strategies = fixture.Strategies.map(({ Name, RuleGroups }) => {
+    const goalScore = goalScoreOf(RuleGroups);
+    return {
+      name: Name,
+      strategy: upgradeStrategy(
+        RuleGroups.map(({ TuneStage, Rules }) => ({
+          tuneStage: TuneStage,
+          rules: Rules.map((rule) => ruleOf(rule, goalScore, Name)),
+        })),
+      ),
+    };
+  });
   return fixture.Cases.map(({ StrategyName, ValueTableName, Result: r }) => ({
     name: `${StrategyName} on ${ValueTableName}`,
     weightTable: byName(tables, ValueTableName),

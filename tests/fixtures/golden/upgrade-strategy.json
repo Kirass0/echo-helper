@@ -232,7 +232,7 @@
         {
           "TuneStage": 3,
           "Rules": [
-            { "Kind": "Chance", "MinChancePercent": 10, "TargetValue": 12 }
+            { "Kind": "Chance", "MinChancePercent": 10, "TargetValue": 10 }
           ]
         },
         {
@@ -381,16 +381,16 @@
       "StrategyName": "Substat Roll on flat and Energy Regen values",
       "ValueTableName": "Cartethyia",
       "Result": {
-        "SuccessRate": 0.03809221534275886,
-        "AverageCostPerKeptEcho": { "Echoes": 26.25208303066298, "Exp": 249904.38948859452, "Tuners": 328.3567949062545, "ShellCredits": 146712.26862579625 },
+        "SuccessRate": 0.05726712033704609,
+        "AverageCostPerKeptEcho": { "Echoes": 17.462026973147804, "Exp": 248005.9717486345, "Tuners": 248.42666837770219, "ShellCredits": 123115.72252165445 },
         "Discards": [
           { "TuneStage": 1, "DiscardRate": 0.7207020134434653 },
           { "TuneStage": 2, "DiscardRate": 0 },
-          { "TuneStage": 3, "DiscardRate": 0.20599207949267312 },
+          { "TuneStage": 3, "DiscardRate": 0.10376217969524447 },
           { "TuneStage": 4, "DiscardRate": 0 },
-          { "TuneStage": 5, "DiscardRate": 0.03521369172110907 }
+          { "TuneStage": 5, "DiscardRate": 0.11826868652458912 }
         ],
-        "AverageKeptEchoValue": 12.226429069297994,
+        "AverageKeptEchoValue": 11.973498403085568,
         "MinimumKeptEchoValue": 9.999999999999998
       }
     },
@@ -517,16 +517,16 @@
       "StrategyName": "Substat Roll on flat and Energy Regen values",
       "ValueTableName": "Mornye",
       "Result": {
-        "SuccessRate": 0.10011098113939883,
-        "AverageCostPerKeptEcho": { "Echoes": 9.988914189219233, "Exp": 184743.51265367665, "Tuners": 146.95421609679494, "ShellCredits": 68818.60966055492 },
+        "SuccessRate": 0.1160142912307574,
+        "AverageCostPerKeptEcho": { "Echoes": 8.619627714752461, "Exp": 191268.97190811363, "Tuners": 138.21156717035973, "ShellCredits": 68930.89366906251 },
         "Discards": [
           { "TuneStage": 1, "DiscardRate": 0.7207020134434653 },
           { "TuneStage": 2, "DiscardRate": 0 },
-          { "TuneStage": 3, "DiscardRate": 0.11501982747539986 },
+          { "TuneStage": 3, "DiscardRate": 0.037574356205914705 },
           { "TuneStage": 4, "DiscardRate": 0 },
-          { "TuneStage": 5, "DiscardRate": 0.06416717794182236 }
+          { "TuneStage": 5, "DiscardRate": 0.12570933911986193 }
         ],
-        "AverageKeptEchoValue": 12.914581925281825,
+        "AverageKeptEchoValue": 12.749460942353275,
         "MinimumKeptEchoValue": 9.999999999999998
       }
     },
@@ -653,16 +653,16 @@
       "StrategyName": "Substat Roll on flat and Energy Regen values",
       "ValueTableName": "Cantarella",
       "Result": {
-        "SuccessRate": 0.08633359356610938,
-        "AverageCostPerKeptEcho": { "Echoes": 11.58297666868525, "Exp": 192415.1987385032, "Tuners": 165.43325069745742, "ShellCredits": 77167.00826610341 },
+        "SuccessRate": 0.10257794846724975,
+        "AverageCostPerKeptEcho": { "Echoes": 9.748683951495401, "Exp": 201773.6202633114, "Tuners": 154.0570399164631, "ShellCredits": 77660.03093859972 },
         "Discards": [
           { "TuneStage": 1, "DiscardRate": 0.7207020134434652 },
           { "TuneStage": 2, "DiscardRate": 0 },
-          { "TuneStage": 3, "DiscardRate": 0.13092146421715187 },
+          { "TuneStage": 3, "DiscardRate": 0.03972555350270608 },
           { "TuneStage": 4, "DiscardRate": 0 },
-          { "TuneStage": 5, "DiscardRate": 0.06204292877327589 }
+          { "TuneStage": 5, "DiscardRate": 0.1369944845869834 }
         ],
-        "AverageKeptEchoValue": 12.88444170554138,
+        "AverageKeptEchoValue": 12.705407140178755,
         "MinimumKeptEchoValue": 9.999999999999998
       }
     },
@@ -789,16 +789,16 @@
       "StrategyName": "Substat Roll on flat and Energy Regen values",
       "ValueTableName": "Shorekeeper",
       "Result": {
-        "SuccessRate": 0.11449524414500577,
-        "AverageCostPerKeptEcho": { "Echoes": 8.733987227744775, "Exp": 181501.03420020174, "Tuners": 133.92731436997215, "ShellCredits": 63799.646357215606 },
+        "SuccessRate": 0.1233545925088421,
+        "AverageCostPerKeptEcho": { "Echoes": 8.106710740650533, "Exp": 184798.80572870016, "Tuners": 130.08995554265317, "ShellCredits": 64022.366732238115 },
         "Discards": [
           { "TuneStage": 1, "DiscardRate": 0.7207020134434653 },
           { "TuneStage": 2, "DiscardRate": 0 },
-          { "TuneStage": 3, "DiscardRate": 0.08598083780685806 },
+          { "TuneStage": 3, "DiscardRate": 0.04453350398352542 },
           { "TuneStage": 4, "DiscardRate": 0 },
-          { "TuneStage": 5, "DiscardRate": 0.07882190460503821 }
+          { "TuneStage": 5, "DiscardRate": 0.11140989006448491 }
         ],
-        "AverageKeptEchoValue": 13.194281585505658,
+        "AverageKeptEchoValue": 13.095143505026202,
         "MinimumKeptEchoValue": 9.999999999999998
       }
     },
@@ -925,16 +925,16 @@
       "StrategyName": "Substat Roll on flat and Energy Regen values",
       "ValueTableName": "Hsin (Unison)",
       "Result": {
-        "SuccessRate": 0.04901932396028783,
-        "AverageCostPerKeptEcho": { "Echoes": 20.400118141370797, "Exp": 230058.142596451, "Tuners": 265.04040819965786, "ShellCredits": 120683.37366705407 },
+        "SuccessRate": 0.06712896705786761,
+        "AverageCostPerKeptEcho": { "Echoes": 14.896698755068934, "Exp": 235847.02075656285, "Tuners": 218.7900475464463, "ShellCredits": 109784.53617303834 },
         "Discards": [
           { "TuneStage": 1, "DiscardRate": 0.7207020134434653 },
           { "TuneStage": 2, "DiscardRate": 0 },
-          { "TuneStage": 3, "DiscardRate": 0.18310941792018912 },
+          { "TuneStage": 3, "DiscardRate": 0.0814377310797783 },
           { "TuneStage": 4, "DiscardRate": 0 },
-          { "TuneStage": 5, "DiscardRate": 0.047169244676095276 }
+          { "TuneStage": 5, "DiscardRate": 0.1307312884189057 }
         ],
-        "AverageKeptEchoValue": 12.48487763652938,
+        "AverageKeptEchoValue": 12.24433142450292,
         "MinimumKeptEchoValue": 10.00000930232558
       }
     },

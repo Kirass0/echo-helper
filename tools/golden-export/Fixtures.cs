@@ -101,7 +101,7 @@ internal static class Fixtures
             (1, [UpgradeRule.StatValue(Hp_Flat, 470)]),
             (1, [UpgradeRule.StatValue(Energy_Regen, 10)]),
             (1, [UpgradeRule.MustHave(1, Critical_Rate, Critical_Damage)]),
-            (3, [UpgradeRule.Chance(10, 12)]),
+            (3, [UpgradeRule.Chance(10, 10)]),
             (5, [UpgradeRule.MinEchoValue(10)]),
         ]),
         new("Target Chance from the first stage",
